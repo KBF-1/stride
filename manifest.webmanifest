@@ -1,7 +1,7 @@
 {
-  "name": "Stride \u2013 Walking Maps",
-  "short_name": "Stride",
-  "description": "Walking-only navigation with turn-by-turn voice guidance.",
+  "name": "Footpath",
+  "short_name": "Footpath",
+  "description": "Walking-only navigation with turn-by-turn voice directions and 3D maps.",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

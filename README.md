@@ -1,4 +1,6 @@
-# Stride: walking-only navigation (iPhone web app)
+# Footpath: walking-only navigation (iPhone web app)
+
+Live: https://kbf-1.github.io/stride/
 
 An installable Safari web app (PWA). It uses real, free, keyless services:
 
@@ -13,11 +15,11 @@ An installable Safari web app (PWA). It uses real, free, keyless services:
 ## Put it on your iPhone (about 5 minutes, phone only)
 Safari only allows GPS on **https** sites, so the files need free hosting. GitHub Pages works from Safari:
 
-1. Save `stride.zip` to the Files app and tap it to unzip.
-2. In Safari, go to github.com (create a free account if needed) → **+** → **New repository** → name it `stride` → **Public** → Create.
+1. Save the zip to the Files app and tap it to unzip.
+2. In Safari, go to github.com (create a free account if needed) → **+** → **New repository** → name it (e.g. `footpath`) → **Public** → Create.
 3. **Add file → Upload files** → choose files → select all 8 unzipped files → **Commit changes**.
 4. **Settings → Pages** → Source: *Deploy from a branch* → `main` / `(root)` → Save. Wait about 1 minute.
-5. Open `https://YOUR-NAME.github.io/stride/` in Safari → Share → **Add to Home Screen**.
+5. Open `https://YOUR-NAME.github.io/REPO-NAME/` in Safari → Share → **Add to Home Screen**.
 6. Open it from the home screen → allow Location. Tap the compass button once and allow Motion & Orientation.
 
 If you see "Location access denied": Settings → Privacy & Security → Location Services → Safari Websites → *While Using*.
