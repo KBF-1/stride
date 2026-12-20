@@ -47,9 +47,9 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #pill{position:fixed;left:12px;top:calc(var(--safe-t) + 12px);z-index:5;padding:7px 12px;border-radius:12px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 #pill .dim{color:var(--sub);font-weight:500}
 body.navigating #pill{display:none}
-#mapPicker{max-height:calc(100vh - 120px);overflow-y:auto;position:fixed;right:72px;bottom:var(--fabB,220px);z-index:12;border-radius:18px;padding:12px 14px 14px;width:min(290px,calc(100vw - 90px))}
+#mapPicker{max-height:calc(100vh - var(--fabB,220px) - 70px - env(safe-area-inset-top));overflow-y:auto;position:fixed;right:72px;bottom:var(--fabB,220px);z-index:12;border-radius:18px;padding:12px 14px 14px;width:min(320px,calc(100vw - 90px))}
 .mpHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-.mpRow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mpRow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .mpOpt{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:15px;font-weight:600}
 .mpImg{width:100%;aspect-ratio:1;border-radius:16px;overflow:hidden;border:3px solid transparent;background:#5b6b4a}
 .mpImg img{width:100%;height:100%;object-fit:cover;display:block}
@@ -192,11 +192,14 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
   <div class="mpHead"><b>Choose Map</b><button class="close" id="mpClose">✕</button></div>
   <div class="mpRow">
     <button class="mpOpt" data-type="standard"><div class="mpImg mpStd"></div><span>Standard</span></button>
+    <button class="mpOpt" data-type="minimal"><div class="mpImg" style="background:linear-gradient(35deg,transparent 46%,#d9d9d9 46% 54%,transparent 54%),#f4f4f2"></div><span>Minimal</span></button>
     <button class="mpOpt" data-type="satellite"><div class="mpImg"><img id="mpSatImg" alt=""></div><span>Satellite</span></button>
   </div>
+  <div class="toggleRow"><span>Map labels</span><select id="labelSel" style="font:inherit;border:0;background:none;color:var(--accent);font-weight:600"><option value="local">Local</option><option value="en">English</option><option value="ja">日本語</option></select></div>
   <label class="toggleRow"><span>🔋 Battery saver</span><input type="checkbox" class="sw" id="saverSw"></label>
   <button class="btn" id="offlineBtn" style="width:100%;margin-top:10px;height:44px;font-size:15px">⬇︎ Save this area offline</button>
   <div class="note" id="offlineNote">Saves standard-map tiles for this area. Search, routes and satellite need a connection.</div>
+  <div class="note">🚆 Train times, delays, platforms, crowding, closures and indoor station maps need a Japan transit data key (ODPT or a journey-planner API) – not connected yet.</div>
   <button class="note" id="nativeNote" style="text-align:left">🔒 Lock Screen, Dynamic Island & vibration alerts need a native iOS app – tap for details.</button>
 </div>
 
@@ -259,7 +262,8 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
     </div>
     <div id="rStops"></div>
     <div id="rAlts"></div>
-    <label class="toggleRow"><span>🌳 Prefer shaded route</span><input type="checkbox" class="sw" id="rShadeSw"></label>
+    <label class="toggleRow"><span>🌳 Prefer shade & cover</span><input type="checkbox" class="sw" id="rShadeSw"></label>
+    <label class="toggleRow"><span>♿︎ Avoid stairs where possible</span><input type="checkbox" class="sw" id="rStairsSw"></label>
     <div class="note" id="rShade"></div>
     <div class="note hot hidden" id="rHeat"></div>
     <div class="btns"><button class="btn primary" id="rStart">Start</button></div>
@@ -273,17 +277,17 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
     <div class="prog"><i id="nProg"></i></div>
     <div class="navstats">
       <div class="st"><div class="v eta" id="nArr"></div><div class="k">arrival</div></div>
-      <div class="st"><div class="v" id="nTime"></div><div class="k">min</div></div>
+      <div class="st"><div class="v" id="nTime"></div><div class="k" id="nTimeK">min</div></div>
       <div class="st"><div class="v" id="nDist"></div><div class="k" id="nDistU"></div></div>
       <button class="endbtn" id="nEnd">End</button>
     </div>
-    <button class="btn" id="nAR" style="width:100%;height:42px;font-size:15px;margin-top:10px">📷 AR arrow view</button>
+    <div class="btns" style="margin-top:10px"><button class="btn" id="nAR" style="height:42px;font-size:15px">📷 AR arrow view</button><button class="btn" id="nShare" style="height:42px;font-size:15px">Share ETA</button></div>
   </div>
 
   <!-- ARRIVED -->
   <div id="vArrived" class="view hidden">
     <div class="head"><div class="tx"><p class="title">You've arrived 🎉</p><div class="subt" id="aName"></div></div></div>
-    <div class="btns"><button class="btn primary" id="aDone">Done</button></div>
+    <div class="btns"><button class="btn" id="aBack">↩︎ Walk back</button><button class="btn primary" id="aDone">Done</button></div>
   </div>
 </section>
 
@@ -457,8 +461,8 @@ function valhallaKind(t) {
 
 /* ---------------- theme ---------------- */
 const mq = matchMedia('(prefers-color-scheme: dark)');
-const styleKey = () => S.mapType === 'satellite' ? 'sat' : effTheme();
-const styleFor = () => S.mapType === 'satellite' ? JSON.parse(JSON.stringify(SAT_STYLE)) : STYLE[effTheme()];
+const styleKey = () => S.mapType === 'satellite' ? 'sat' : S.mapType === 'minimal' && effTheme() === 'light' ? 'min' : effTheme();   // Minimal in dark mode uses the dark style
+const styleFor = () => S.mapType === 'satellite' ? JSON.parse(JSON.stringify(SAT_STYLE)) : styleKey() === 'min' ? 'https://tiles.openfreemap.org/styles/positron' : STYLE[effTheme()];
 const effTheme = () => S.theme === 'auto' ? (mq.matches ? 'dark' : 'light') : S.theme;
 function applyTheme(first) {
   const t = effTheme();
@@ -524,6 +528,7 @@ map.on('style.load', () => {
   map.addLayer({id: 'route-arrows', type: 'symbol', source: 'route-ahead', minzoom: 14,
     layout: {'symbol-placement': 'line', 'symbol-spacing': 70, 'icon-image': 'fp-arrow', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.45, 19, 0.9],
              'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true}}, firstSymbol);
+  applyLabels();
   // street names stand upright (readable) when the map is tilted
   for (const l of map.getStyle().layers) if (l.type === 'symbol') {
     try { map.setLayoutProperty(l.id, 'text-pitch-alignment', 'viewport'); } catch {}
@@ -686,6 +691,7 @@ function onPos(p) {
   const course = c.heading != null && c.heading >= 0 && !isNaN(c.heading) && S.speed != null && S.speed >= 0.8 ? c.heading : null;
   S.gpsHeading = course;                          // GPS course is only meaningful while walking
   S.raw = [c.longitude, c.latitude];
+  if (course != null && c.accuracy <= 20 && S.speed < 3) { S.pace = S.pace ? S.pace * 0.95 + S.speed * 0.05 : S.speed; S.paceN = (S.paceN || 0) + 1; }   // my real walking speed
   S.pos = kfUpdate(c.longitude, c.latitude, c.accuracy, t, course != null ? S.speed : null, course);
   coarseFixes = c.accuracy >= 1000 ? coarseFixes + 1 : 0;
   if (coarseFixes === 3) showLocHelp('imprecise');
@@ -962,8 +968,8 @@ function comfortLegend() {
 }
 function renderHome() {
   S.lastList = null; renderChips();
-  const lg = comfortLegend() + historyHTML();
-  setTimeout(bindHistory);
+  const lg = lastTripRow() + comfortLegend() + historyHTML();
+  setTimeout(() => { bindHistory(); const b = $('#resumeTrip'); if (b) b.onclick = resumeTrip; });
   if (!S.saved.length) {
     $('#homeBody').innerHTML = lg + `<h3>Saved</h3><div class="empty">Places you save appear here.<br>Search, or long-press the map to drop a pin.</div>`;
     return;
@@ -1023,6 +1029,8 @@ async function routeValhalla(from, to, alts = 0, heading = null) {
     directions_options: {units: IMPERIAL ? 'miles' : 'kilometers', language: LANG}
   };
   if (alts && !S.stops.length) req.alternates = alts;   // Valhalla gives alternatives only for A→B
+  // step-free preference: heavy penalty on mapped steps, none on elevators (only as good as OpenStreetMap's step tagging)
+  if (localStorage.avoidStairs === '1') Object.assign(req.costing_options.pedestrian, {step_penalty: 1200, elevator_penalty: 0});
   const r = await fetch(`${VALHALLA}?json=${encodeURIComponent(JSON.stringify(req))}`, {signal: AbortSignal.timeout?.(15000)});
   const j = await r.json();
   if (!r.ok || !j.trip) throw new Error(j.error || 'Valhalla ' + r.status);
@@ -1300,18 +1308,20 @@ function waterNearRoute(r, m = 60) {
   return n;
 }
 function renderRouteComfort(r) {
-  $('#rShadeSw').checked = S.preferShade;
+  $('#rShadeSw').checked = S.preferShade; $('#rStairsSw').checked = localStorage.avoidStairs === '1';
   const sh = r.shade != null ? (r.shade > 0 ? `🌳 ${pct(r.shade)} of this route is near mapped trees or covered walkways.` : 'No mapped trees or covered walkways along this route.') : '';
   $('#rShade').textContent = r.shadeErr || (r.shadeNote?.startsWith('Shadier') ? r.shadeNote : [sh, r.shadeNote].filter(Boolean).join(' ')) ||
     'Turn on Comfort or “Prefer shaded route” to check mapped shade.';
   const lvl = heatLevel(S.wx?.feels), h = $('#rHeat');
-  if (lvl) {
+  if (S.wx?.rain >= 0.2 && !lvl) { h.textContent = `🌧 Raining now (${S.wx.rain} mm in the last hour, Open-Meteo). Turn on “Prefer shade & cover” to favour mapped covered walkways and trees.`; h.classList.remove('hidden'); }
+  else if (lvl) {
     const water = S.comfort || S.preferShade ? waterNearRoute(r) : null;
     h.textContent = `☀︎ Feels like ${Math.round(S.wx.feels)}°C – heat ${lvl[1].toLowerCase()}. Carry water` +
       (water ? `; ${water} mapped drinking fountain${water === 1 ? '' : 's'} along this route.` : water === 0 ? '; no mapped drinking fountains along this route.' : '.');
     h.classList.remove('hidden');
   } else h.classList.add('hidden');
 }
+$('#rStairsSw').onchange = () => { localStorage.avoidStairs = $('#rStairsSw').checked ? '1' : '0'; if (S.place) previewRoute(); };
 $('#rShadeSw').onchange = () => { S.preferShade = $('#rShadeSw').checked; localStorage.preferShade = S.preferShade ? '1' : '0'; if (S.place) previewRoute(); };
 
 // weather: real current conditions from Open-Meteo (refreshed every 10 min)
@@ -1321,10 +1331,10 @@ const heatLevel = f => f == null ? null : HEAT.find(h => f >= h[0]) || null;
 async function loadWeather() {
   if (!S.pos || (S.wx && Date.now() - S.wx.t < 10 * 60e3 && hav(S.wx.ll, S.pos) < 5000)) return;
   try {
-    const r = await fetch(`${OPEN_METEO}?latitude=${S.pos[1].toFixed(3)}&longitude=${S.pos[0].toFixed(3)}&current=temperature_2m,apparent_temperature`,
+    const r = await fetch(`${OPEN_METEO}?latitude=${S.pos[1].toFixed(3)}&longitude=${S.pos[0].toFixed(3)}&current=temperature_2m,apparent_temperature,precipitation`,
       {signal: AbortSignal.timeout?.(10000)});
     const c = (await r.json()).current; if (!c) return;
-    S.wx = {t: Date.now(), ll: S.pos, temp: c.temperature_2m, feels: c.apparent_temperature};
+    S.wx = {t: Date.now(), ll: S.pos, temp: c.temperature_2m, feels: c.apparent_temperature, rain: c.precipitation};
     pillT = -1e9; updatePill();
     const lvl = heatLevel(S.wx.feels), el = $('#heat');
     if (lvl) { el.textContent = `⚠︎ Heat ${lvl[1].toLowerCase()} · feels ${Math.round(S.wx.feels)}°C`; el.style.background = lvl[2]; el.classList.remove('hidden'); }
@@ -1341,7 +1351,7 @@ function landmarkFor(m, r) {
   let best = null, bd = 30;
   try {
     for (const f of map.querySourceFeatures('openmaptiles', {sourceLayer: 'poi'})) {
-      const n = f.properties.name; if (!n || f.geometry.type !== 'Point') continue;
+      const n = (labelLang() !== 'local' && f.properties['name:' + labelLang()]) || f.properties.name; if (!n || f.geometry.type !== 'Point') continue;
       const d = hav(pt, f.geometry.coordinates); if (d < bd) { bd = d; best = n; }
     }
   } catch {}
@@ -1398,6 +1408,7 @@ async function handleVoice(said) {
   if (/(save|bookmark) (this|place)/.test(t) && S.place) { if (!isSaved(S.place)) $('#pSave').onclick(); return speak('Saved'); }
   if (/(what|which).*(next|turn)|repeat/.test(t) && S.nav) return speak($('#bDist').textContent + ', ' + $('#bText').textContent);
   if (cat && /nearest|closest|near me|nearby|find|where|need|is there/.test(t)) { if (S.nav) endNav(false); return nearby(cat[0]); }
+  if (/^(walk|go|take me) back( to (the )?(start|where i started))?$|^back to (the )?start$/.test(t)) return $('#aBack').onclick();
   const m = t.match(/^(?:please )?(?:take me|navigate|walk me|walk|go|directions|get me|show me the way)(?: to| towards)? (.+)$/);
   const q = (m ? m[1] : said).replace(/[.?!]$/, '');
   $('#q').value = q; $('#qClear').classList.remove('hidden'); $('#sheet').classList.remove('collapsed');
@@ -1457,9 +1468,29 @@ $('#rStart').onclick = () => {
   $('#banner').classList.remove('hidden'); $('#muteBtn').classList.remove('hidden'); renderMute();
   clearPOIs(); showView('vNav'); updateFollowUI();
   S.wrongWay = 0; A.camBrgTo = null; A.camBrg = null; S.navStart = Date.now();
+  if (!S.resumed) S.tripStart = S.pos ? S.pos.slice() : null; S.resumed = false;
+  try { localStorage.lastTrip = JSON.stringify({place: S.place, route: r, stops: S.stops, start: S.tripStart, t: Date.now()}); } catch {}
   navUpdate(); navCamera(700);
 };
-$('#nEnd').onclick = () => endNav(false);
+$('#nEnd').onclick = () => { delete localStorage.lastTrip; endNav(false); };
+$('#nShare').onclick = async () => {
+  // you choose who gets it; shares only the destination and arrival time – never your live location
+  const text = `I'm walking to ${S.place?.name || 'my destination'} and should arrive around ${$('#nArr').textContent}.`;
+  try { if (navigator.share) await navigator.share({text}); else { await navigator.clipboard.writeText(text); toast('Copied – paste it into a message'); } } catch {}
+};
+$('#aBack').onclick = () => {
+  if (!S.tripStart) { toast('Your start point wasn’t recorded'); return; }
+  openPlace({name: 'Where you started', sub: '', kind: '', ll: S.tripStart}); previewRoute();
+};
+function lastTripRow() {
+  try { const t = JSON.parse(localStorage.lastTrip || 'null'); if (!t?.route?.coords || Date.now() - t.t > 12 * 3600e3) return '';
+    return `<h3>Unfinished route</h3><div class="list"><button class="row" id="resumeTrip"><div class="ic">↻</div><div class="tx"><div class="t">Resume route to ${esc(t.place?.name || 'destination')}</div><div class="s">Saved on this phone – works without internet (no rerouting while offline)</div></div></button></div>`;
+  } catch { return ''; }
+}
+function resumeTrip() {
+  const t = JSON.parse(localStorage.lastTrip); S.place = t.place; S.tripStart = t.start; S.stops = t.stops || []; S.resumed = true;
+  destMarker.setLngLat(t.place.ll).addTo(map); setRoute(t.route); $('#rStart').onclick();
+}
 $('#aDone').onclick = () => { showView('vHome'); closeAll(); };
 
 function endNav(arrived) {
@@ -1468,6 +1499,7 @@ function endNav(arrived) {
   $('#banner').classList.add('hidden'); $('#muteBtn').classList.add('hidden'); $('#warn').classList.add('hidden'); updateFollowUI();
   S.wake?.release?.(); S.wake = null;
   recordTrip(arrived); S.navStart = null; S.stops = []; $('#arClose').onclick();
+  if (arrived) delete localStorage.lastTrip;
   if (arrived) { $('#aName').textContent = S.place?.name || ''; showView('vArrived'); setRoute(null); }
   else { speechSynthesis?.cancel(); closeAll(); }
   map.easeTo({pitch: PITCH(false), bearing: 0, zoom: 17, center: S.pos || map.getCenter(), duration: 800, padding: mapPadding()});
@@ -1475,6 +1507,10 @@ function endNav(arrived) {
 
 async function reroute() {
   if (S.rerouting || !S.place) return;
+  if (!navigator.onLine) {   // keep following the route we already have
+    if (Date.now() - S.lastReroute > 30000) { S.lastReroute = Date.now(); toast('Offline – following your saved route. Rerouting resumes when you’re back online.', 4000); }
+    return;
+  }
   S.rerouting = true; S.lastReroute = Date.now();
   toast('Rerouting…'); speak('Rerouting');
   try {
@@ -1549,7 +1585,9 @@ function navUpdate() {
   } else { delete w.dataset.off; updateAccuracy(); }
 
   // stats
-  const secs = r.time * (remaining / r.dist);
+  // after ~30 good GPS fixes while walking, the ETA uses my measured pace instead of the router's average
+  const secs = S.paceN > 30 && S.pace > 0.4 ? remaining / S.pace : r.time * (remaining / r.dist);
+  $('#nTimeK').textContent = S.paceN > 30 ? `min · ${(S.pace * 3.6).toFixed(1)} km/h` : 'min';
   $('#nArr').textContent = clock(new Date(Date.now() + secs * 1000));
   $('#nTime').textContent = Math.max(1, Math.round(secs / 60));
   const [dv, du] = fmtDist(remaining); $('#nDist').textContent = dv; $('#nDistU').textContent = du;
@@ -1564,6 +1602,17 @@ function navUpdate() {
   moveMarker(shown, mBrg, cBrg);
   if (onRoute) updateRouteProgress(r, snap, ni);
 }
+
+// map label language from OpenStreetMap name tags (falls back to the local name where no translation is mapped)
+const labelLang = () => localStorage.labels || 'local';
+function applyLabels() {
+  const lang = labelLang(); $('#labelSel').value = lang;
+  for (const l of map.getStyle()?.layers || []) {
+    if (l.type !== 'symbol' || !l.layout?.['text-field']) continue;
+    try { map.setLayoutProperty(l.id, 'text-field', lang === 'local' ? ['get', 'name'] : ['coalesce', ['get', 'name:' + lang], ['get', 'name']]); } catch {}
+  }
+}
+$('#labelSel').onchange = () => { localStorage.labels = $('#labelSel').value; applyLabels(); };
 
 /* ---------------- options: battery saver, offline area, native-only features ---------------- */
 function applySaver(first) {

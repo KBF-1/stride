@@ -1,5 +1,5 @@
 // App shell: network first. Standard-map tiles, styles, fonts and icons: cached as you view them (and via "Save this area offline").
-const CACHE = 'footpath-v9', TILES = 'footpath-tiles-v1', MAX_TILES = 6000;
+const CACHE = 'footpath-v10', TILES = 'footpath-tiles-v1', MAX_TILES = 6000;
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'maplibre-gl.js', 'maplibre-gl.css', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-1024.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
