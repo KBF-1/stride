@@ -34,8 +34,8 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 .glass{background:var(--bg);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);box-shadow:var(--shadow)}
 
 /* floating buttons */
-.fabs{position:fixed;right:12px;top:calc(var(--safe-t) + 12px);display:flex;flex-direction:column;gap:0;border-radius:14px;overflow:hidden;z-index:5}
-.fab{width:46px;height:46px;display:grid;place-items:center;border-bottom:1px solid var(--line)}
+.fabs{position:fixed;right:12px;bottom:var(--fabB,220px);display:flex;flex-direction:column;gap:0;border-radius:14px;overflow:hidden;z-index:5}
+.fab{width:50px;height:50px;display:grid;place-items:center;border-bottom:1px solid var(--line)}
 .fab:last-child{border-bottom:0}
 .fab svg{width:22px;height:22px}
 .fab.on{color:var(--accent)}
@@ -43,8 +43,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #pill{position:fixed;left:12px;top:calc(var(--safe-t) + 12px);z-index:5;padding:7px 12px;border-radius:12px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 #pill .dim{color:var(--sub);font-weight:500}
 body.navigating #pill{display:none}
-#mapPicker{position:fixed;right:68px;top:calc(var(--safe-t) + 12px);z-index:12;border-radius:18px;padding:12px 14px 14px;width:min(290px,calc(100vw - 90px))}
-body.navigating #mapPicker{top:calc(var(--safe-t) + 118px)}
+#mapPicker{position:fixed;right:72px;bottom:var(--fabB,220px);z-index:12;border-radius:18px;padding:12px 14px 14px;width:min(290px,calc(100vw - 90px))}
 .mpHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .mpRow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .mpOpt{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:15px;font-weight:600}
@@ -53,7 +52,9 @@ body.navigating #mapPicker{top:calc(var(--safe-t) + 118px)}
 .mpOpt.on .mpImg{border-color:var(--accent)}
 .mpOpt.on span{color:var(--accent)}
 .mpStd{background:linear-gradient(35deg,transparent 46%,#fff 46% 54%,transparent 54%),linear-gradient(-60deg,transparent 47%,#f7d77c 47% 53%,transparent 53%),linear-gradient(0deg,#cfe8b8 0 30%,#f2efe9 30%)}
-#recenter{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 112px);z-index:6;padding:11px 20px;border-radius:22px;font-weight:600;color:var(--accent)}
+#recenter{position:fixed;left:12px;bottom:var(--fabB,220px);z-index:6;height:50px;padding:0 20px;border-radius:25px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:8px}
+#warn{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--safe-t) + 124px);z-index:9;padding:8px 14px;border-radius:14px;background:#ff9f0a;color:#000;font-size:15px;font-weight:600;white-space:nowrap;box-shadow:var(--shadow)}
+#pill .weak{color:#ff9f0a;font-weight:700}
 
 /* bottom sheet */
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;border-radius:22px 22px 0 0;padding:6px 16px calc(var(--safe-b) + 14px);max-height:62vh;display:flex;flex-direction:column}
@@ -105,7 +106,6 @@ h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.02em;
 #banner .ico svg{width:46px;height:46px}
 #bDist{font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 #bText{font-size:18px;font-weight:500;opacity:.95;line-height:1.25}
-body.navigating .fabs{top:calc(var(--safe-t) + 118px)}
 .navstats{display:flex;align-items:center;gap:8px}
 .navstats .st{flex:1;text-align:center}
 .navstats .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
@@ -121,6 +121,8 @@ body.navigating .fabs{top:calc(var(--safe-t) + 118px)}
 .me .cone{position:absolute;left:50%;top:-30px;width:0;height:0;transform:translateX(-50%);border-left:22px solid transparent;border-right:22px solid transparent;border-bottom:44px solid rgba(10,132,255,.28);border-radius:50%;display:none}
 .me.hdg .cone{display:block}
 .me.stale .dot{background:#8e8e93}
+.me .acc{position:absolute;left:50%;top:50%;border-radius:50%;background:rgba(10,132,255,.16);border:1.5px solid rgba(10,132,255,.45);transform:translate(-50%,-50%);pointer-events:none;display:none}
+.me.weak .dot{background:#7fb6f5}
 .pin{width:34px;height:44px}
 .poi{width:30px;height:30px;border-radius:50%;background:var(--bg-solid);border:2px solid var(--accent);display:grid;place-items:center;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 #toast{position:fixed;left:50%;top:calc(var(--safe-t) + 70px);transform:translate(-50%,-20px);opacity:0;z-index:30;padding:10px 16px;border-radius:14px;font-size:15px;font-weight:500;transition:.25s;pointer-events:none;max-width:88vw;text-align:center}
@@ -135,6 +137,7 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
 <div id="map"></div>
 
 <div id="pill" class="glass hidden"></div>
+<div id="warn" class="hidden"></div>
 
 <div class="fabs glass">
   <button id="compassBtn" class="fab" aria-label="Compass: north up / heading up">
@@ -146,13 +149,14 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
   <button id="layersBtn" class="fab" aria-label="Map type">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>
   </button>
+  <button id="dimBtn" class="fab" aria-label="2D or 3D map" style="font-weight:800;font-size:15px">3D</button>
   <button id="themeBtn" class="fab" aria-label="Appearance">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
   </button>
   <button id="muteBtn" class="fab hidden" aria-label="Voice on/off"></button>
 </div>
 
-<button id="recenter" class="glass hidden">Re-center</button>
+<button id="recenter" class="glass hidden"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.2 2.3L12.5 20z"/></svg>Re-center</button>
 
 <div id="mapPicker" class="glass hidden">
   <div class="mpHead"><b>Choose Map</b><button class="close" id="mpClose">✕</button></div>
@@ -282,7 +286,7 @@ const S = {
   place: null, route: null, nav: false, progIdx: 0, offCount: 0, lastReroute: 0, rerouting: false,
   spoken: new Set(), nextIdx: -1,
   muted: localStorage.muted === '1',
-  theme: localStorage.theme || 'auto', mapType: localStorage.mapType || 'standard',
+  theme: localStorage.theme || 'auto', mode3d: localStorage.mode3d !== '0', has3d: true, mapType: localStorage.mapType || 'standard',
   saved: JSON.parse(localStorage.saved || '[]'),
   poiMarkers: [], activeCat: null, wake: null
 };
@@ -437,8 +441,8 @@ const lastPos = JSON.parse(localStorage.lastPos || 'null');
 applyTheme(true);
 const map = new maplibregl.Map({
   container: 'map', style: styleFor(),
-  center: lastPos || [-0.1276, 51.5072], zoom: lastPos ? 16 : 3, pitch: lastPos ? 45 : 0,
-  maxPitch: 75, attributionControl: false, dragRotate: true, pitchWithRotate: true
+  center: lastPos || [-0.1276, 51.5072], zoom: lastPos ? 16 : 3, pitch: lastPos && S.mode3d ? 50 : 0,
+  maxPitch: 70, pixelRatio: Math.min(devicePixelRatio || 1, 2), fadeDuration: 150, attributionControl: false, dragRotate: true, pitchWithRotate: true
 });
 map.__theme = styleKey();
 map.addControl(new maplibregl.AttributionControl({compact: true}), 'top-left');
@@ -446,23 +450,60 @@ map.touchZoomRotate.enableRotation();
 
 map.on('style.load', () => {
   // route layers
+  const firstSymbol = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
   map.addSource('route', {type: 'geojson', data: routeGeoJSON()});
   map.addLayer({id: 'route-casing', type: 'line', source: 'route', layout: {'line-join': 'round', 'line-cap': 'round'},
-    paint: {'line-color': '#0040a8', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 6, 18, 16]}});
+    paint: {'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 7, 16, 12, 19, 22]}}, firstSymbol);
   map.addLayer({id: 'route-line', type: 'line', source: 'route', layout: {'line-join': 'round', 'line-cap': 'round'},
-    paint: {'line-color': '#0a84ff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 3.5, 18, 11]}});
-  // 3D buildings if the style doesn't already have them
-  const layers = map.getStyle().layers;
-  if (!layers.some(l => l.type === 'fill-extrusion') && map.getSource('openmaptiles')) {
-    const dark = effTheme() === 'dark';
-    const firstSymbol = layers.find(l => l.type === 'symbol')?.id;
-    map.addLayer({id: 'stride-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14,
-      paint: {'fill-extrusion-color': dark ? '#2c2c2e' : '#e3e0da',
-              'fill-extrusion-height': ['coalesce', ['get', 'render_height'], 6],
-              'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
-              'fill-extrusion-opacity': 0.85}}, firstSymbol);
+    paint: {'line-color': '#007aff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 8, 19, 15]}}, firstSymbol);
+  // street names stand upright (readable) when the map is tilted
+  for (const l of map.getStyle().layers) if (l.type === 'symbol') {
+    try { map.setLayoutProperty(l.id, 'text-pitch-alignment', 'viewport'); } catch {}
   }
+  setupBuildings();
 });
+
+/* ---------------- 3D buildings (real OpenStreetMap footprints + heights) ---------------- */
+// OpenFreeMap tiles carry render_height from OSM height / building:levels tags.
+// When a building has neither, the tile generator writes a 5 m placeholder: we treat that as
+// "no height data" and draw only the flat footprint instead of inventing a height.
+const NO_HEIGHT = 5;
+const HAS_HEIGHT = ['all', ['!', ['has', 'hide_3d']], ['>', ['coalesce', ['get', 'render_height'], 0], 0],
+                    ['!=', ['get', 'render_height'], NO_HEIGHT]];
+function setupBuildings() {
+  const sat = S.mapType === 'satellite', dark = effTheme() === 'dark';
+  // the style's own 3D layer is replaced by ours, so the 2D/3D toggle and the height rule apply everywhere
+  for (const l of map.getStyle().layers) if (l.type === 'fill-extrusion') map.removeLayer(l.id);
+  if (!map.getSource('openmaptiles')) map.addSource('openmaptiles', {type: 'vector', url: 'https://tiles.openfreemap.org/planet'});
+  const before = map.getStyle().layers.find(l => l.type === 'symbol' || l.id === 'route-casing')?.id;
+  if (!sat) map.addLayer({id: 'stride-footprints', type: 'fill', source: 'openmaptiles', 'source-layer': 'building', minzoom: 14,
+    paint: {'fill-color': dark ? '#2f2f33' : '#dedad3', 'fill-outline-color': dark ? '#3c3c40' : '#cfc9bf'}}, before);
+  map.addLayer({id: 'stride-3d', type: 'fill-extrusion', source: 'openmaptiles', 'source-layer': 'building', minzoom: 15,
+    filter: HAS_HEIGHT, layout: {visibility: S.mode3d ? 'visible' : 'none'},
+    paint: {'fill-extrusion-color': sat ? '#ece8e0' : dark ? '#3a3a3e' : '#e6e1d8',
+            'fill-extrusion-height': ['get', 'render_height'],
+            'fill-extrusion-base': ['coalesce', ['get', 'render_min_height'], 0],
+            'fill-extrusion-opacity': sat ? 0.7 : 0.9}}, before);
+}
+// camera tilt: 3D only when the toggle is on AND real height data is in view
+const PITCH = nav => (S.mode3d && S.has3d) ? (nav ? 60 : 50) : 0;
+function apply3D(animate = true) {
+  if (map.getLayer('stride-3d')) map.setLayoutProperty('stride-3d', 'visibility', S.mode3d ? 'visible' : 'none');
+  S.mode3d ? map.touchPitch.enable() : map.touchPitch.disable();
+  const b = $('#dimBtn'); b.textContent = S.mode3d ? '3D' : '2D'; b.classList.toggle('on', S.mode3d);
+  if (S.nav) navUpdate();
+  else if (animate && map.getZoom() >= 14) map.easeTo({pitch: PITCH(false), duration: 600});
+}
+// after the map settles, check whether any real building heights are on screen; if not, fall back to 2D
+function check3D() {
+  if (!S.mode3d || map.getZoom() < 15 || !map.getLayer('stride-3d') || !map.isStyleLoaded()) return;
+  const has = map.queryRenderedFeatures({layers: ['stride-3d']}).length > 0;
+  if (has === S.has3d) return;
+  S.has3d = has;
+  toast(has ? '3D buildings' : 'No 3D building data here – showing 2D');
+  if (!S.nav) map.easeTo({pitch: PITCH(false), duration: 600});
+}
+map.on('idle', check3D);
 map.on('error', e => console.warn('map error', e.error || e));
 map.on('rotate', () => { $('#compassNeedle').style.transform = `rotate(${-map.getBearing()}deg)`; });
 
@@ -472,7 +513,7 @@ for (const ev of ['dragstart', 'pitchstart', 'rotatestart', 'zoomstart']) {
 }
 function updateFollowUI() {
   $('#locBtn').classList.toggle('on', S.follow);
-  $('#recenter').classList.toggle('hidden', !(S.nav && !S.follow));
+  $('#recenter').classList.toggle('hidden', S.follow || !S.pos);
 }
 
 // long-press on the map to drop a pin
@@ -496,7 +537,7 @@ async function dropPin(ll) {
 }
 
 /* ---------------- markers ---------------- */
-const meEl = document.createElement('div'); meEl.className = 'me'; meEl.innerHTML = '<div class="cone"></div><div class="dot"></div>';
+const meEl = document.createElement('div'); meEl.className = 'me'; meEl.innerHTML = '<div class="acc"></div><div class="cone"></div><div class="dot"></div>';
 const meMarker = new maplibregl.Marker({element: meEl, rotationAlignment: 'map', pitchAlignment: 'map'});
 const pinEl = document.createElement('div'); pinEl.className = 'pin';
 pinEl.innerHTML = '<svg viewBox="0 0 34 44"><path d="M17 1C8.2 1 1 8 1 16.7 1 28.5 17 43 17 43s16-14.5 16-26.3C33 8 25.8 1 17 1z" fill="#ff3b30" stroke="#fff" stroke-width="2"/><circle cx="17" cy="16.5" r="5.5" fill="#fff"/></svg>';
@@ -518,11 +559,11 @@ function onPos(p) {
   if (S.nav) { navUpdate(); }
   else {
     meMarker.setLngLat(S.pos);
-    if (firstFix) { map.jumpTo({center: S.pos, zoom: 16.5, pitch: 45}); }
-    else if (S.follow) map.easeTo({center: S.pos, duration: 800, padding: mapPadding()});
+    if (firstFix) { map.jumpTo({center: S.pos, zoom: 17, pitch: PITCH(false)}); }
+    else if (S.follow) map.easeTo({center: S.pos, duration: 900, easing: t => t, padding: mapPadding()});
   }
   firstFix = false;
-  updatePill();
+  updatePill(); updateAccuracy(); updateFollowUI();
 }
 function onPosErr(e) {
   if (e.code === 1) toast('Location access denied. Enable it in Settings › Privacy › Location Services › Safari Websites.', 6000);
@@ -535,9 +576,9 @@ $('#locBtn').onclick = () => {
   if (!S.pos) { toast('Waiting for GPS…'); return; }
   S.follow = true; updateFollowUI();
   if (S.nav) navUpdate();
-  else map.easeTo({center: S.pos, zoom: Math.max(map.getZoom(), 16), pitch: 45, duration: 700, padding: mapPadding()});
+  else map.easeTo({center: S.pos, zoom: Math.max(map.getZoom(), 16.5), pitch: PITCH(false), duration: 700, padding: mapPadding()});
 };
-$('#recenter').onclick = () => { S.follow = true; updateFollowUI(); navUpdate(); };
+$('#recenter').onclick = () => $('#locBtn').onclick();
 
 /* ---------------- compass ---------------- */
 let compassOn = false, lastRotate = 0;
@@ -571,6 +612,19 @@ function onOrient(e) {
   }
   updatePill();
 }
+// GPS accuracy circle drawn to scale on the map, so a poor fix looks uncertain instead of exact
+function updateAccuracy() {
+  const a = meEl.querySelector('.acc');
+  if (!S.pos || S.acc == null) return;
+  const mpp = 40075016.686 * Math.cos(rad(S.pos[1])) / (512 * 2 ** map.getZoom());
+  const px = Math.min(1200, 2 * S.acc / mpp);
+  a.style.display = px > 34 ? 'block' : 'none'; a.style.width = a.style.height = px + 'px';
+  meEl.classList.toggle('weak', S.acc > 30);
+  const w = $('#warn');
+  if (S.nav && S.acc > 30) { w.textContent = `⚠︎ Weak GPS – position accurate to ±${dist(S.acc)}`; w.classList.remove('hidden'); }
+  else if (!S.nav || !w.dataset.off) w.classList.add('hidden');
+}
+map.on('zoom', updateAccuracy);
 let pillT = 0;
 function updatePill() {
   const now = performance.now(); if (now - pillT < 200) return; pillT = now;
@@ -579,7 +633,7 @@ function updatePill() {
     const dirs = ['N','NE','E','SE','S','SW','W','NW'];
     parts.push(`${dirs[Math.round(S.compass / 45) % 8]} ${Math.round(S.compass)}°`);
   }
-  if (S.acc != null) parts.push(`<span class="dim">GPS ±${dist(S.acc)}</span>`);
+  if (S.acc != null) parts.push(S.acc > 30 ? `<span class="weak">⚠︎ Weak GPS ±${dist(S.acc)}</span>` : `<span class="dim">GPS ±${dist(S.acc)}</span>`);
   $('#pill').innerHTML = parts.join(' · ');
   $('#pill').classList.toggle('hidden', !parts.length);
 }
@@ -623,12 +677,14 @@ async function runSearch(q) {
   const c = S.pos || [map.getCenter().lng, map.getCenter().lat];
   url += `&lat=${c[1]}&lon=${c[0]}`;
   try {
-    const r = await fetch(url, {signal: searchAbort.signal});
+    const ctl = searchAbort, timer = setTimeout(() => { ctl.timedOut = true; ctl.abort(); }, 8000);
+    const r = await fetch(url, {signal: ctl.signal}).finally(() => clearTimeout(timer));
     if (!r.ok) throw new Error(r.status);
     const places = (await r.json()).features.map(photonToPlace);
     renderList(places, `No results for “${q}”`);
   } catch (e) {
-    if (e.name !== 'AbortError') $('#homeBody').innerHTML = '<div class="empty">Search is unavailable right now. Check your connection.</div>';
+    if (searchAbort?.timedOut) $('#homeBody').innerHTML = '<div class="empty">Search is slow right now – press Search on the keyboard to try again.</div>';
+    else if (e.name !== 'AbortError') $('#homeBody').innerHTML = '<div class="empty">Search is unavailable right now. Check your connection.</div>';
   }
 }
 function renderList(places, emptyMsg, emoji) {
@@ -860,11 +916,11 @@ $('#aDone').onclick = () => { showView('vHome'); closeAll(); };
 function endNav(arrived) {
   S.nav = false; S.rerouting = false;
   document.body.classList.remove('navigating');
-  $('#banner').classList.add('hidden'); $('#muteBtn').classList.add('hidden'); $('#recenter').classList.add('hidden');
+  $('#banner').classList.add('hidden'); $('#muteBtn').classList.add('hidden'); $('#warn').classList.add('hidden'); updateFollowUI();
   S.wake?.release?.(); S.wake = null;
   if (arrived) { $('#aName').textContent = S.place?.name || ''; showView('vArrived'); setRoute(null); }
   else { speechSynthesis?.cancel(); closeAll(); }
-  map.easeTo({pitch: 45, bearing: 0, zoom: 16.5, center: S.pos || map.getCenter(), duration: 800, padding: mapPadding()});
+  map.easeTo({pitch: PITCH(false), bearing: 0, zoom: 17, center: S.pos || map.getCenter(), duration: 800, padding: mapPadding()});
 }
 
 async function reroute() {
@@ -886,7 +942,7 @@ function navUpdate() {
   const tol = Math.min(50, Math.max(25, (S.acc || 10) * 0.8));
   const onRoute = snap.dist <= tol;
   if (onRoute) { S.offCount = 0; S.progIdx = snap.idx; }
-  else if (++S.offCount >= 3 && Date.now() - S.lastReroute > 8000) reroute();
+  else if (S.acc <= 60 && ++S.offCount >= 3 && Date.now() - S.lastReroute > 8000) reroute();
 
   const remaining = Math.max(0, r.dist - snap.along);
   // arrival
@@ -918,7 +974,14 @@ function navUpdate() {
   $('#bIcon').innerHTML = iconFor(m);
   $('#bDist').textContent = dist(toTurn);
   $('#bText').textContent = m.text;
-  $('#banner').style.background = onRoute ? '#0b6b3a' : '#8a5a00';
+  $('#banner').style.background = onRoute ? '#0b6b3a' : '#a15c00';
+  const w = $('#warn');
+  if (!onRoute) {
+    w.dataset.off = '1'; w.classList.remove('hidden');
+    w.textContent = S.rerouting ? '↻ Off route – finding a new walking route…'
+      : S.acc > 60 ? `⚠︎ Weak GPS (±${dist(S.acc)}) – can't tell if you're on route`
+      : `⚠︎ Off route – ${dist(snap.dist)} from the blue line`;
+  } else { delete w.dataset.off; updateAccuracy(); }
 
   // stats
   const secs = r.time * (remaining / r.dist);
@@ -931,17 +994,32 @@ function navUpdate() {
   const hdg = onRoute ? snap.bearing : (S.gpsHeading ?? S.compass ?? map.getBearing());
   meMarker.setLngLat(shown).setRotation(hdg); meEl.classList.add('hdg');
   if (S.follow) {
-    map.easeTo({center: shown, bearing: hdg, pitch: 60, zoom: 18, duration: 1000, easing: t => t,
+    map.easeTo({center: shown, bearing: hdg, pitch: PITCH(true), zoom: 18, duration: 1000, easing: t => t,
       padding: {top: innerHeight * 0.38, bottom: sheetHeight(), left: 0, right: 0}});
   }
 }
+
+/* ---------------- one-thumb control placement ---------------- */
+function placeControls() {
+  const wide = innerWidth >= 700, sh = wide ? 0 : sheetHeight();
+  const stack = $('.fabs').getBoundingClientRect().height || 260;
+  const b = Math.max(16, Math.min(sh + 12, innerHeight - stack - 80));
+  document.documentElement.style.setProperty('--fabB', b + 'px');
+}
+new ResizeObserver(placeControls).observe($('#sheet'));
+new ResizeObserver(placeControls).observe($('.fabs'));
+addEventListener('resize', placeControls);
 
 /* ---------------- sheet collapse ---------------- */
 $('#grab').onclick = () => { if (!$('#vHome').classList.contains('hidden')) $('#sheet').classList.toggle('collapsed'); };
 map.on('dragstart', () => { if (!$('#vHome').classList.contains('hidden') && !$('#q').value && !S.activeCat) $('#sheet').classList.add('collapsed'); $('#q').blur(); });
 
 /* ---------------- boot ---------------- */
-renderHome(); renderMute(); updateFollowUI(); renderPicker();
+$('#dimBtn').onclick = () => {
+  S.mode3d = !S.mode3d; S.has3d = true; localStorage.mode3d = S.mode3d ? '1' : '0';
+  apply3D(); toast(S.mode3d ? '3D map' : '2D map');
+};
+renderHome(); renderMute(); updateFollowUI(); renderPicker(); apply3D(false);
 startGPS();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
