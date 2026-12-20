@@ -10,6 +10,8 @@ final class NavigationCoordinator {
     static let shared = NavigationCoordinator()
 
     var muted = false
+    /// Lets the CI self-test observe guidance events.
+    var eventObserver: ((NavigationEvent) -> Void)?
     private(set) var engine: NavigationEngine?
     private let liveActivity = LiveActivityController()
     private var lastSnapshot: NavigationSnapshot?
@@ -44,7 +46,10 @@ final class NavigationCoordinator {
             lastWatchSend = Date()
             WatchConnector.shared.send(WatchPayload(active: true, snapshot: snap))
         }
-        for event in events { deliver(event, snapshot: snap) }
+        for event in events {
+            eventObserver?(event)
+            deliver(event, snapshot: snap)
+        }
     }
 
     /// The web app ended navigation (End button or its own arrival check).

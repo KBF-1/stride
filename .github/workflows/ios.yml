@@ -51,3 +51,26 @@ jobs:
           app=build/Build/Products/Debug-iphonesimulator/Footpath.app
           ls "$app/PlugIns" "$app/Watch"
           /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' -c 'Print :NSSupportsLiveActivities' "$app/Info.plist"
+      - name: End-to-end self-test on the iOS Simulator
+        working-directory: ios
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k,v in d.items() if 'iOS' in k for x in v if x['name'].startswith('iPhone')))")
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" -b > /dev/null
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/Footpath.app
+          xcrun simctl privacy "$UDID" grant location com.example.footpath
+          xcrun simctl location "$UDID" set 52.5219,13.4132
+          (sleep 40; xcrun simctl io "$UDID" screenshot screenshot-navigation.png) &
+          perl -e 'alarm shift; exec @ARGV' 300 xcrun simctl launch --console-pty "$UDID" com.example.footpath -FootpathSelfTest | tee selftest.log || true
+          grep "SELFTEST" selftest.log | tail -n 40
+          grep -q "SELFTEST PASS" selftest.log
+      - name: Upload self-test log and screenshot
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-selftest
+          path: |
+            ios/selftest.log
+            ios/screenshot-navigation.png
+          if-no-files-found: ignore
+

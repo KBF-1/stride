@@ -29,6 +29,9 @@ struct WebContainer: UIViewRepresentable {
         context.coordinator.bridge = bridge
         LocationService.shared.bridge = bridge
         web.load(URLRequest(url: AppConfig.webURL))
+        #if DEBUG
+        SelfTest.start(webView: web)
+        #endif
         return web
     }
 

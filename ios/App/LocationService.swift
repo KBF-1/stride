@@ -11,6 +11,8 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     private let manager = CLLocationManager()
     private var wantsUpdates = false
     private var backgroundSession: CLBackgroundActivitySession?
+    /// Turned off only by the CI self-test, which feeds its own fixes through `inject`.
+    var acceptsDeviceFixes = true
 
     override init() {
         super.init()
@@ -64,12 +66,16 @@ final class LocationService: NSObject, CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        for l in locations where l.horizontalAccuracy >= 0 {
-            bridge?.sendFix(l)
-            NavigationCoordinator.shared.handle(LocationFix(
-                coordinate: Coordinate(latitude: l.coordinate.latitude, longitude: l.coordinate.longitude),
-                accuracy: l.horizontalAccuracy, speed: l.speed, timestamp: l.timestamp))
-        }
+        for l in locations where l.horizontalAccuracy >= 0 && acceptsDeviceFixes { process(l) }
+    }
+
+    func inject(_ location: CLLocation) { process(location) }
+
+    private func process(_ l: CLLocation) {
+        bridge?.sendFix(l)
+        NavigationCoordinator.shared.handle(LocationFix(
+            coordinate: Coordinate(latitude: l.coordinate.latitude, longitude: l.coordinate.longitude),
+            accuracy: l.horizontalAccuracy, speed: l.speed, timestamp: l.timestamp))
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateHeading newHeading: CLHeading) {
