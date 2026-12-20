@@ -47,7 +47,7 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #pill{position:fixed;left:12px;top:calc(var(--safe-t) + 12px);z-index:5;padding:7px 12px;border-radius:12px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 #pill .dim{color:var(--sub);font-weight:500}
 body.navigating #pill{display:none}
-#mapPicker{position:fixed;right:72px;bottom:var(--fabB,220px);z-index:12;border-radius:18px;padding:12px 14px 14px;width:min(290px,calc(100vw - 90px))}
+#mapPicker{max-height:calc(100vh - 120px);overflow-y:auto;position:fixed;right:72px;bottom:var(--fabB,220px);z-index:12;border-radius:18px;padding:12px 14px 14px;width:min(290px,calc(100vw - 90px))}
 .mpHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
 .mpRow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .mpOpt{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:15px;font-weight:600}
@@ -59,6 +59,20 @@ body.navigating #pill{display:none}
 #recenter{position:fixed;left:12px;bottom:var(--fabB,220px);z-index:6;height:50px;padding:0 20px;border-radius:25px;font-weight:700;color:var(--accent);display:flex;align-items:center;gap:8px}
 #warn{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--safe-t) + 124px);z-index:9;padding:8px 14px;border-radius:14px;background:#ff9f0a;color:#000;font-size:15px;font-weight:600;white-space:nowrap;box-shadow:var(--shadow)}
 #pill .weak{color:#ff9f0a;font-weight:700}
+#heat{position:fixed;left:12px;top:calc(var(--safe-t) + 52px);z-index:5;padding:7px 12px;border-radius:12px;font-size:13px;font-weight:700;color:#000}
+body.navigating #heat{display:none}
+#locHelp{position:fixed;left:12px;right:12px;top:calc(var(--safe-t) + 12px);z-index:20;border-radius:18px;padding:14px 16px;font-size:15px;line-height:1.35}
+#locHelp b{display:block;font-size:17px;margin-bottom:4px}
+#locHelp .btns{margin-top:10px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;font-weight:500;margin:12px 4px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:6px;margin-right:5px;vertical-align:-1px}
+.legend small{flex-basis:100%;color:var(--sub);font-size:13px}
+.toggleRow{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--fill);font-weight:600}
+.sw{appearance:none;-webkit-appearance:none;width:51px;height:31px;border-radius:16px;background:var(--line);position:relative;flex:none;margin:0;transition:background .2s}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.25);transition:left .2s}
+.sw:checked{background:var(--ok)}.sw:checked::after{left:22px}
+.note{font-size:14px;color:var(--sub);margin-top:8px}
+.note.hot{color:#000;background:#ff9f0a;border-radius:10px;padding:8px 10px;font-weight:600}
 
 /* bottom sheet */
 #sheet{position:fixed;left:0;right:0;bottom:0;z-index:10;border-radius:22px 22px 0 0;padding:6px 16px calc(var(--safe-b) + 14px);max-height:62vh;display:flex;flex-direction:column}
@@ -110,6 +124,14 @@ h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.02em;
 #banner .ico svg{width:46px;height:46px}
 #bDist{font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
 #bText{font-size:18px;font-weight:500;opacity:.95;line-height:1.25}
+.gpsInd{display:flex;align-items:center;gap:7px;font-size:13px;font-weight:600;margin:0 2px 8px;color:var(--sub)}
+.gpsInd .bars{display:flex;align-items:flex-end;gap:2px;height:12px}
+.gpsInd .bars b{width:4px;border-radius:1px;background:var(--line)}
+.gpsInd .bars b:nth-child(1){height:5px}.gpsInd .bars b:nth-child(2){height:8px}.gpsInd .bars b:nth-child(3){height:12px}
+.gpsInd.good{color:var(--ok)}.gpsInd.good b.on{background:var(--ok)}
+.gpsInd.weak{color:#ff9f0a}.gpsInd.weak b.on{background:#ff9f0a}
+.gpsInd.lost{color:var(--danger)}
+.prog{height:5px;border-radius:3px;background:var(--fill);margin:0 2px 10px;overflow:hidden}.prog i{display:block;height:100%;width:0;background:var(--accent);transition:width .6s linear}
 .navstats{display:flex;align-items:center;gap:8px}
 .navstats .st{flex:1;text-align:center}
 .navstats .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
@@ -143,6 +165,9 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
 
 <div id="pill" class="glass hidden"></div>
 <div id="warn" class="hidden"></div>
+<button id="heat" class="hidden"></button>
+<div id="locHelp" class="glass hidden"><b id="lhTitle"></b><div id="lhText"></div>
+  <div class="btns"><button class="btn primary" id="lhRetry">Try again</button><button class="btn" id="lhClose">Close</button></div></div>
 
 <div class="fabs glass">
   <button id="compassBtn" class="fab" aria-label="Compass: north up / heading up">
@@ -169,6 +194,10 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
     <button class="mpOpt" data-type="standard"><div class="mpImg mpStd"></div><span>Standard</span></button>
     <button class="mpOpt" data-type="satellite"><div class="mpImg"><img id="mpSatImg" alt=""></div><span>Satellite</span></button>
   </div>
+  <label class="toggleRow"><span>🔋 Battery saver</span><input type="checkbox" class="sw" id="saverSw"></label>
+  <button class="btn" id="offlineBtn" style="width:100%;margin-top:10px;height:44px;font-size:15px">⬇︎ Save this area offline</button>
+  <div class="note" id="offlineNote">Saves standard-map tiles for this area. Search, routes and satellite need a connection.</div>
+  <button class="note" id="nativeNote" style="text-align:left">🔒 Lock Screen, Dynamic Island & vibration alerts need a native iOS app – tap for details.</button>
 </div>
 
 <div id="banner" class="hidden">
@@ -204,6 +233,8 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
         <span id="pGoTxt">Walk</span></button>
       <button class="btn" id="pSave"></button>
     </div>
+    <div class="btns"><a class="btn" id="pStreet" target="_blank" rel="noopener" style="text-decoration:none">👁 Street View</a></div>
+    <div class="note" id="pExit"></div>
   </div>
 
   <!-- ROUTE PREVIEW -->
@@ -216,6 +247,9 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
       </div>
       <button class="close" data-close>✕</button>
     </div>
+    <label class="toggleRow"><span>🌳 Prefer shaded route</span><input type="checkbox" class="sw" id="rShadeSw"></label>
+    <div class="note" id="rShade"></div>
+    <div class="note hot hidden" id="rHeat"></div>
     <div class="btns"><button class="btn primary" id="rStart">Start</button></div>
     <button class="btn" id="rStepsBtn" style="width:100%;margin-top:10px;height:42px;font-size:15px">Show steps</button>
     <div class="list steps hidden" id="rSteps" style="margin-top:10px"></div>
@@ -223,6 +257,8 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
 
   <!-- NAVIGATION -->
   <div id="vNav" class="view hidden">
+    <button id="gpsInd" class="gpsInd"></button>
+    <div class="prog"><i id="nProg"></i></div>
     <div class="navstats">
       <div class="st"><div class="v eta" id="nArr"></div><div class="k">arrival</div></div>
       <div class="st"><div class="v" id="nTime"></div><div class="k">min</div></div>
@@ -265,7 +301,7 @@ const SAT_STYLE = {
 const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
 const OSRM_FOOT = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
 const PHOTON = 'https://photon.komoot.io';
-const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 const IMPERIAL = false;   // always metric (meters / kilometers)
 const VALHALLA_LANGS = ['bg-BG','ca-ES','cs-CZ','da-DK','de-DE','el-GR','en-GB','en-US','es-ES','et-EE','fi-FI','fr-FR','hi-IN','hu-HU','it-IT','ja-JP','nb-NO','nl-NL','pl-PL','pt-BR','pt-PT','ro-RO','ru-RU','sk-SK','sl-SI','sv-SE','tr-TR','uk-UA'];
 const LANG = (() => {
@@ -273,7 +309,10 @@ const LANG = (() => {
   return VALHALLA_LANGS.find(x => x.toLowerCase() === l.toLowerCase())
       || VALHALLA_LANGS.find(x => x.slice(0,2) === l.slice(0,2).toLowerCase()) || 'en-US';
 })();
+const OPEN_METEO = 'https://api.open-meteo.com/v1/forecast';
 const CATEGORIES = [
+  {id:'water', label:'💧 Water', emoji:'💧', q:'node[amenity=drinking_water]'},
+  {id:'rest', label:'🛋 Indoor rest', emoji:'🛋', q:'nwr[shop=mall];nwr[amenity=library];nwr[amenity=community_centre]'},
   {id:'cafe', label:'☕ Coffee', emoji:'☕', q:'nwr[amenity=cafe]'},
   {id:'food', label:'🍴 Food', emoji:'🍴', q:'nwr[amenity~"^(restaurant|fast_food)$"]'},
   {id:'grocery', label:'🛒 Groceries', emoji:'🛒', q:'nwr[shop~"^(supermarket|convenience|greengrocer)$"]'},
@@ -291,7 +330,7 @@ const S = {
   place: null, route: null, nav: false, progIdx: 0, offCount: 0, lastReroute: 0, rerouting: false,
   spoken: new Set(), nextIdx: -1,
   muted: localStorage.muted === '1',
-  theme: localStorage.theme || 'auto', mode3d: localStorage.mode3d !== '0', has3d: true, mapType: localStorage.mapType || 'standard',
+  theme: localStorage.theme || 'auto', mode3d: localStorage.mode3d !== '0', comfort: localStorage.comfort === '1', saver: localStorage.saver === '1', preferShade: localStorage.preferShade === '1', speed: null, raw: null, wx: null, has3d: true, mapType: localStorage.mapType || 'standard',
   saved: JSON.parse(localStorage.saved || '[]'),
   poiMarkers: [], activeCat: null, wake: null
 };
@@ -460,15 +499,25 @@ map.on('style.load', () => {
   // route layers
   const firstSymbol = map.getStyle().layers.find(l => l.type === 'symbol')?.id;
   map.addSource('route', {type: 'geojson', data: routeGeoJSON()});
-  map.addLayer({id: 'route-casing', type: 'line', source: 'route', layout: {'line-join': 'round', 'line-cap': 'round'},
-    paint: {'line-color': '#ffffff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 7, 16, 12, 19, 22]}}, firstSymbol);
-  map.addLayer({id: 'route-line', type: 'line', source: 'route', layout: {'line-join': 'round', 'line-cap': 'round'},
-    paint: {'line-color': '#007aff', 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 8, 19, 15]}}, firstSymbol);
+  for (const id of ['route-done', 'route-ahead', 'route-next']) map.addSource(id, {type: 'geojson', data: EMPTY_LINE});
+  const lw = ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 9, 19, 17], cw = ['interpolate', ['linear'], ['zoom'], 12, 7, 16, 14, 19, 25];
+  const round = {'line-join': 'round', 'line-cap': 'round'};
+  map.addLayer({id: 'route-casing', type: 'line', source: 'route', layout: round, paint: {'line-color': '#ffffff', 'line-width': cw}}, firstSymbol);
+  map.addLayer({id: 'route-line', type: 'line', source: 'route', layout: round, paint: {'line-color': '#0066ff', 'line-width': lw}}, firstSymbol);
+  map.addLayer({id: 'route-done-line', type: 'line', source: 'route-done', layout: round, paint: {'line-color': '#9aa0a6', 'line-width': lw}}, firstSymbol);
+  map.addLayer({id: 'route-next-line', type: 'line', source: 'route-next', layout: round, paint: {'line-color': '#00c2ff', 'line-width': lw}}, firstSymbol);
+  if (!map.hasImage('fp-arrow')) map.addImage('fp-arrow', arrowImage(), {pixelRatio: 2});
+  map.addLayer({id: 'route-arrows', type: 'symbol', source: 'route-ahead', minzoom: 14,
+    layout: {'symbol-placement': 'line', 'symbol-spacing': 70, 'icon-image': 'fp-arrow', 'icon-size': ['interpolate', ['linear'], ['zoom'], 14, 0.45, 19, 0.9],
+             'icon-rotation-alignment': 'map', 'icon-pitch-alignment': 'map', 'icon-allow-overlap': true, 'icon-ignore-placement': true}}, firstSymbol);
   // street names stand upright (readable) when the map is tilted
   for (const l of map.getStyle().layers) if (l.type === 'symbol') {
     try { map.setLayoutProperty(l.id, 'text-pitch-alignment', 'viewport'); } catch {}
   }
   setupBuildings();
+  addComfortLayers();
+  setRoute(S.route);
+  if (PERF.level >= 2) degrade(2, true);
 });
 
 /* ---------------- 3D buildings (real OpenStreetMap footprints + heights) ---------------- */
@@ -499,7 +548,7 @@ function apply3D(animate = true) {
   if (map.getLayer('stride-3d')) map.setLayoutProperty('stride-3d', 'visibility', S.mode3d ? 'visible' : 'none');
   S.mode3d ? map.touchPitch.enable() : map.touchPitch.disable();
   const b = $('#dimBtn'); b.textContent = S.mode3d ? '3D' : '2D'; b.classList.toggle('on', S.mode3d);
-  if (S.nav) navUpdate();
+  if (S.nav) navCamera(600);
   else if (animate && map.getZoom() >= 14) map.easeTo({pitch: PITCH(false), duration: 600});
 }
 // after the map settles, check whether any real building heights are on screen; if not, fall back to 2D
@@ -509,7 +558,7 @@ function check3D() {
   if (has === S.has3d) return;
   S.has3d = has;
   toast(has ? '3D buildings' : 'No 3D building data here – showing 2D');
-  if (!S.nav) map.easeTo({pitch: PITCH(false), duration: 600});
+  if (!S.nav) map.easeTo({pitch: PITCH(false), duration: 600}); else if (S.follow) navCamera(600);
 }
 map.on('idle', check3D);
 map.on('error', e => console.warn('map error', e.error || e));
@@ -552,41 +601,164 @@ pinEl.innerHTML = '<svg viewBox="0 0 34 44"><path d="M17 1C8.2 1 1 8 1 16.7 1 28
 const destMarker = new maplibregl.Marker({element: pinEl, anchor: 'bottom'});
 
 /* ---------------- GPS ---------------- */
-let firstFix = true;
-function startGPS() {
-  if (!('geolocation' in navigator)) { toast('Location is not available on this device'); return; }
-  navigator.geolocation.watchPosition(onPos, onPosErr, {enableHighAccuracy: true, maximumAge: 0, timeout: 30000});
+// Accuracy: high-accuracy updates, no cached fixes. Smoothing: a small Kalman filter in local metres
+// that predicts forward with the speed and course the iPhone itself reports, so walking doesn't lag.
+// It only ever blends real fixes; it never adds positions the phone did not measure.
+let firstFix = true, watchId = null, lastFixT = 0, coarseFixes = 0;
+const KF = {x: 0, y: 0, P: -1, t: 0, ref: null};
+function kfUpdate(lon, lat, acc, t, speed, course) {
+  acc = Math.max(acc, 3);
+  if (KF.P < 0 || !KF.ref || hav(KF.ref, [lon, lat]) > 5000) {
+    KF.ref = [lon, lat]; KF.x = KF.y = 0; KF.P = acc * acc; KF.t = t; return [lon, lat];
+  }
+  const kx = Math.cos(rad(KF.ref[1])) * 111320, ky = 110540;
+  const mx = (lon - KF.ref[0]) * kx, my = (lat - KF.ref[1]) * ky;
+  const dt = Math.min(10, Math.max(0, (t - KF.t) / 1000)); KF.t = t;
+  const hasVel = speed != null && course != null;
+  if (hasVel) { KF.x += Math.sin(rad(course)) * speed * dt; KF.y += Math.cos(rad(course)) * speed * dt; }
+  const q = hasVel ? 2 : 4;                       // m/s of unexplained movement
+  KF.P += dt * q * q;
+  const jump = Math.hypot(mx - KF.x, my - KF.y);
+  if (jump > 3 * Math.sqrt(KF.P + acc * acc)) {
+    const confirmed = KF.pending && Math.hypot(mx - KF.pending[0], my - KF.pending[1]) <= 3 * acc + 15;
+    if (jump / Math.max(dt, 0.5) > 7 && !confirmed) { KF.pending = [mx, my]; return [KF.ref[0] + KF.x / kx, KF.ref[1] + KF.y / ky]; }
+    KF.x = mx; KF.y = my; KF.P = acc * acc; KF.pending = null;
+  }
+  else { KF.pending = null; const K = KF.P / (KF.P + acc * acc); KF.x += K * (mx - KF.x); KF.y += K * (my - KF.y); KF.P *= 1 - K; }
+  return [KF.ref[0] + KF.x / kx, KF.ref[1] + KF.y / ky];
 }
+const isMoving = () => S.gpsHeading != null && Date.now() - S.lastFix < 4000;
+// compass when standing still, direction of travel when walking
+const headingNow = () => isMoving() ? S.gpsHeading : (S.compass ?? null);
+
+function startGPS() {
+  if (!('geolocation' in navigator)) { showLocHelp('none'); return; }
+  if (!window.isSecureContext) { showLocHelp('insecure'); return; }
+  if (watchId != null) navigator.geolocation.clearWatch(watchId);
+  // battery saver uses lower-power location while browsing; navigation always uses full GPS accuracy
+  const hi = !S.saver || S.nav;
+  watchId = navigator.geolocation.watchPosition(onPos, onPosErr, {enableHighAccuracy: hi, maximumAge: hi ? 0 : 10000, timeout: 20000});
+}
+// iOS pauses location while Safari is in the background; restart the watch when Footpath is visible again
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') startGPS(); });
+navigator.permissions?.query?.({name: 'geolocation'}).then(st => {
+  if (st.state === 'denied') showLocHelp('denied');
+  st.onchange = () => { if (st.state === 'denied') showLocHelp('denied'); else { hideLocHelp(); startGPS(); } };
+}).catch(() => {});
+
+function showLocHelp(kind) {
+  const T = {
+    denied: ['Location is off for Footpath', 'On iPhone: Settings › Privacy & Security › Location Services › Safari Websites › “While Using the App”. Then tap Try again.'],
+    imprecise: ['Precise Location is off', `Your position is only accurate to about ±${dist(S.acc || 1000)}. Turn on Settings › Privacy & Security › Location Services › Safari Websites › Precise Location.`],
+    unavailable: ['Can’t get a GPS fix', 'Step outside or away from tall buildings. Footpath keeps trying.'],
+    insecure: ['Location needs https', 'Open Footpath from its https:// address.'],
+    none: ['No location access', 'This browser doesn’t provide location.']
+  }[kind];
+  $('#lhTitle').textContent = T[0]; $('#lhText').textContent = T[1];
+  $('#locHelp').dataset.kind = kind; $('#locHelp').classList.remove('hidden');
+}
+function hideLocHelp(kind) { if (!kind || $('#locHelp').dataset.kind === kind) $('#locHelp').classList.add('hidden'); }
+$('#lhRetry').onclick = () => { hideLocHelp(); startGPS(); };
+$('#lhClose').onclick = () => hideLocHelp();
+
 function onPos(p) {
-  const c = p.coords;
-  S.pos = [c.longitude, c.latitude]; S.acc = c.accuracy; S.lastFix = Date.now();
-  if (c.heading != null && !isNaN(c.heading) && (c.speed ?? 0) > 0.6) S.gpsHeading = c.heading;
+  const c = p.coords, t = p.timestamp || Date.now();
+  if (t <= lastFixT) return;                      // iOS sometimes re-delivers the same fix
+  const gap = lastFixT ? t - lastFixT : 1000; lastFixT = t;
+  hideLocHelp('denied'); hideLocHelp('unavailable');
+  if (S.gpsLost) { S.gpsLost = false; toast('GPS signal back'); }
+  S.acc = c.accuracy; S.lastFix = Date.now(); S.fixGap = gap;
+  S.speed = c.speed != null && c.speed >= 0 ? c.speed : null;   // iOS reports -1 when unknown
+  const course = c.heading != null && c.heading >= 0 && !isNaN(c.heading) && S.speed != null && S.speed >= 0.8 ? c.heading : null;
+  S.gpsHeading = course;                          // GPS course is only meaningful while walking
+  S.raw = [c.longitude, c.latitude];
+  S.pos = kfUpdate(c.longitude, c.latitude, c.accuracy, t, course != null ? S.speed : null, course);
+  coarseFixes = c.accuracy >= 1000 ? coarseFixes + 1 : 0;
+  if (coarseFixes === 3) showLocHelp('imprecise');
+  if (c.accuracy < 500) hideLocHelp('imprecise');
   localStorage.lastPos = JSON.stringify(S.pos);
   meEl.classList.remove('stale');
   if (!meMarker._map) meMarker.setLngLat(S.pos).addTo(map);
   if (S.nav) { navUpdate(); }
   else {
-    meMarker.setLngLat(S.pos);
-    if (firstFix) { map.jumpTo({center: S.pos, zoom: 17, pitch: PITCH(false)}); }
-    else if (S.follow) map.easeTo({center: S.pos, duration: 900, easing: t => t, padding: mapPadding()});
+    const h = headingNow();
+    if (firstFix) { A.pos = S.pos.slice(); map.jumpTo({center: S.pos, zoom: 17, pitch: PITCH(false)}); loadWeather(); moveMarker(S.pos, h); }
+    else if (isMoving() || !A.to || hav(A.to, S.pos) > Math.max(1.5, S.acc * 0.25)) moveMarker(S.pos, h, S.headingUp && h != null ? h : undefined);
+    if (h != null) meEl.classList.add('hdg');
   }
   firstFix = false;
-  updatePill(); updateAccuracy(); updateFollowUI();
+  updatePill(); updateAccuracy(); updateFollowUI(); updateGpsInd();
 }
 function onPosErr(e) {
-  if (e.code === 1) toast('Location access denied. Enable it in Settings › Privacy › Location Services › Safari Websites.', 6000);
-  else if (firstFix) toast('Searching for GPS…');
+  if (e.code === 1) showLocHelp('denied');                     // the watch stops; Try again restarts it
+  else if (e.code === 2) showLocHelp('unavailable');
+  else if (firstFix) toast('Searching for GPS…');              // timeout: the watch keeps running
 }
-setInterval(() => { if (S.lastFix && Date.now() - S.lastFix > 15000) meEl.classList.add('stale'); }, 5000);
+setInterval(() => {
+  const lost = S.lastFix && Date.now() - S.lastFix > 12000;
+  meEl.classList.toggle('stale', !!lost);
+  if (!!lost !== !!S.gpsLost) { S.gpsLost = !!lost; updatePill(); }
+  updateGpsInd();
+  if (lost && S.nav) { const w = $('#warn'); w.textContent = '⚠︎ GPS signal lost – showing your last known position'; w.classList.remove('hidden'); }
+}, 3000);
 
 $('#locBtn').onclick = () => {
   enableCompass();
   if (!S.pos) { toast('Waiting for GPS…'); return; }
   S.follow = true; updateFollowUI();
-  if (S.nav) navUpdate();
-  else map.easeTo({center: S.pos, zoom: Math.max(map.getZoom(), 16.5), pitch: PITCH(false), duration: 700, padding: mapPadding()});
+  if (S.nav) navCamera(250);
+  else map.easeTo({center: A.pos || S.pos, zoom: Math.max(map.getZoom(), 16.5), pitch: PITCH(false), duration: 250, padding: mapPadding()});
 };
 $('#recenter').onclick = () => $('#locBtn').onclick();
+
+/* ---------------- smooth marker + camera: one rAF loop that idles when nothing moves ---------------- */
+// The marker glides to each real fix over <=0.6 s (under 1 m of lag at walking pace); nothing is extrapolated.
+const A = {pos: null, from: null, to: null, t0: 0, dur: 1, brg: null, brgTo: null, camBrg: null, camBrgTo: null, raf: 0, last: 0};
+function moveMarker(ll, markerBearing, cameraBearing) {
+  if (!A.pos) A.pos = ll.slice();
+  A.from = A.pos.slice(); A.to = ll.slice(); A.t0 = performance.now();
+  A.dur = S.saver ? 1 : Math.min(600, Math.max(150, (S.fixGap || 1000) * 0.6));
+  if (markerBearing != null) A.brgTo = markerBearing;
+  if (cameraBearing === null) { A.camBrgTo = null; A.camBrg = null; }
+  else if (cameraBearing !== undefined) A.camBrgTo = cameraBearing;
+  kick();
+}
+function kick() { if (!A.raf) { A.last = performance.now(); A.raf = requestAnimationFrame(frame); } }
+function angStep(cur, to, k) { const d = ((to - cur + 540) % 360) - 180; return Math.abs(d) < 0.2 ? [to, false] : [(cur + d * k + 360) % 360, true]; }
+function frame(now) {
+  A.raf = 0; const dt = Math.min(100, now - A.last); A.last = now; perfSample(dt);
+  let busy = false, m;
+  if (A.to) { const k = Math.min(1, (now - A.t0) / A.dur); A.pos = [A.from[0] + (A.to[0] - A.from[0]) * k, A.from[1] + (A.to[1] - A.from[1]) * k]; busy = k < 1; }
+  if (A.brgTo != null) { if (A.brg == null) A.brg = A.brgTo; [A.brg, m] = angStep(A.brg, A.brgTo, 1 - Math.exp(-dt / 180)); busy ||= m; }
+  if (A.camBrgTo != null) { if (A.camBrg == null) A.camBrg = map.getBearing(); [A.camBrg, m] = angStep(A.camBrg, A.camBrgTo, 1 - Math.exp(-dt / 400)); busy ||= m; }
+  if (A.pos) meMarker.setLngLat(A.pos);
+  if (A.brg != null) meMarker.setRotation(A.brg);
+  if (S.follow && A.pos && !map.isEasing()) map.jumpTo(A.camBrgTo != null ? {center: A.pos, bearing: A.camBrg} : {center: A.pos});
+  if (busy) kick();
+}
+// navigation camera: marker low on screen so more of the route ahead is visible
+function navCamera(duration = 400) {
+  const c = A.pos || S.pos; if (!c) return;
+  map.easeTo({center: c, bearing: A.camBrg ?? A.camBrgTo ?? map.getBearing(), zoom: 18, pitch: PITCH(true), duration,
+    padding: {top: Math.round(innerHeight * 0.5), bottom: Math.round(sheetHeight() + 20), left: 0, right: 0}});
+}
+// automatic quality: if animation frames run slower than ~38 fps for 3 s, lower detail (never raises battery use)
+const PERF = {n: 0, sum: 0, bad: 0, level: 0};
+function perfSample(dt) {
+  if (dt <= 4 || dt > 90) return;
+  PERF.sum += dt; if (++PERF.n < 90) return;
+  const avg = PERF.sum / PERF.n; PERF.n = PERF.sum = 0;
+  PERF.bad = avg > 26 ? PERF.bad + 1 : 0;
+  if (PERF.bad >= 2 && PERF.level < 2) { PERF.bad = 0; degrade(++PERF.level); }
+}
+function degrade(level, silent) {
+  if (level >= 1) map.setPixelRatio(1);
+  if (level >= 2) {
+    if (map.getLayer('stride-3d')) map.setLayerZoomRange('stride-3d', 16.5, 24);
+    if (map.getLayer('cf-trees')) map.setLayerZoomRange('cf-trees', 17, 24);
+  }
+  if (!silent) toast(level === 1 ? 'Lowered graphics detail for smoother movement' : 'Fewer 3D details for smoother movement');
+}
 
 /* ---------------- compass ---------------- */
 let compassOn = false, lastRotate = 0;
@@ -610,12 +782,12 @@ function onOrient(e) {
   // low-pass filter on the circle
   if (S.compass == null) S.compass = h;
   else { const d = ((h - S.compass + 540) % 360) - 180; S.compass = (S.compass + d * 0.25 + 360) % 360; }
-  if (!S.nav) {
-    meEl.classList.add('hdg'); meMarker.setRotation(S.compass);
-    const now = performance.now();
-    if (S.headingUp && now - lastRotate > 120) {
-      const d = Math.abs(((S.compass - map.getBearing() + 540) % 360) - 180);
-      if (d > 2) { lastRotate = now; map.easeTo({bearing: S.compass, center: S.follow && S.pos ? S.pos : undefined, duration: 150, easing: t => t, padding: mapPadding()}); }
+  if (!isMoving()) {
+    const d = A.brgTo == null ? 999 : Math.abs(((S.compass - A.brgTo + 540) % 360) - 180);
+    if (d > 3) {
+      A.brgTo = S.compass; meEl.classList.add('hdg');
+      if (S.headingUp && !S.nav) A.camBrgTo = S.compass;
+      kick();
     }
   }
   updatePill();
@@ -633,25 +805,41 @@ function updateAccuracy() {
   else if (!S.nav || !w.dataset.off) w.classList.add('hidden');
 }
 map.on('zoom', updateAccuracy);
-let pillT = 0;
+function updateGpsInd() {
+  const el = $('#gpsInd'); if (!el) return;
+  let cls, bars, text;
+  if (!S.lastFix) { cls = 'lost'; bars = 0; text = 'Searching for GPS…'; }
+  else if (S.gpsLost) { cls = 'lost'; bars = 0; text = `GPS lost · last fix ${Math.round((Date.now() - S.lastFix) / 1000)} s ago`; }
+  else if (S.acc <= 12) { cls = 'good'; bars = 3; text = `GPS accurate · ±${dist(S.acc)}`; }
+  else if (S.acc <= 30) { cls = 'good'; bars = 2; text = `GPS good · ±${dist(S.acc)}`; }
+  else { cls = 'weak'; bars = 1; text = `GPS weak · ±${dist(S.acc)} – position may be off`; }
+  el.className = 'gpsInd ' + cls;
+  el.innerHTML = `<span class="bars">${[1, 2, 3].map(i => `<b class="${i <= bars ? 'on' : ''}"></b>`).join('')}</span>${esc(text)}`;
+}
+$('#gpsInd').onclick = () => toast('Signal level comes from the accuracy iOS reports. Safari gives web apps no satellite or signal-strength data.', 6000);
+let pillT = -1e9, pillTimer = 0;
 function updatePill() {
-  const now = performance.now(); if (now - pillT < 200) return; pillT = now;
+  const now = performance.now();
+  if (now - pillT < 200) { if (!pillTimer) pillTimer = setTimeout(() => { pillTimer = 0; updatePill(); }, 200); return; }
+  pillT = now;
   const parts = [];
   if (S.compass != null) {
     const dirs = ['N','NE','E','SE','S','SW','W','NW'];
     parts.push(`${dirs[Math.round(S.compass / 45) % 8]} ${Math.round(S.compass)}°`);
   }
-  if (S.acc != null) parts.push(S.acc > 30 ? `<span class="weak">⚠︎ Weak GPS ±${dist(S.acc)}</span>` : `<span class="dim">GPS ±${dist(S.acc)}</span>`);
+  if (S.wx) parts.push(`${Math.round(S.wx.temp)}°C <span class="dim">feels ${Math.round(S.wx.feels)}°</span>`);
+  if (S.gpsLost) parts.push('<span class="weak">⚠︎ No GPS signal</span>');
+  else if (S.acc != null) parts.push(S.acc > 30 ? `<span class="weak">⚠︎ Weak GPS ±${dist(S.acc)}</span>` : `<span class="dim">GPS ±${dist(S.acc)}</span>`);
   $('#pill').innerHTML = parts.join(' · ');
   $('#pill').classList.toggle('hidden', !parts.length);
 }
 $('#compassBtn').onclick = async () => {
   await enableCompass();
-  if (S.nav) { map.easeTo({bearing: 0, duration: 500}); S.follow = false; updateFollowUI(); return; }
+  if (S.nav) { S.follow = false; updateFollowUI(); map.easeTo({bearing: 0, duration: 500}); return; }
   S.headingUp = !S.headingUp;
   $('#compassBtn').classList.toggle('on', S.headingUp);
-  if (S.headingUp) { S.follow = true; updateFollowUI(); toast('Heading up – map turns with you'); }
-  else { map.easeTo({bearing: 0, duration: 500}); toast('North up'); }
+  if (S.headingUp) { S.follow = true; updateFollowUI(); A.camBrgTo = S.compass ?? A.brgTo; kick(); toast('Heading up – map turns with you'); }
+  else { A.camBrgTo = A.camBrg = null; map.easeTo({bearing: 0, duration: 500}); toast('North up'); }
 };
 
 /* ---------------- search ---------------- */
@@ -709,8 +897,10 @@ function renderList(places, emptyMsg, emoji) {
 
 /* ---------------- nearby (OpenStreetMap / Overpass) ---------------- */
 function renderChips() {
-  $('#chips').innerHTML = CATEGORIES.map(c => `<button class="chip ${S.activeCat === c.id ? 'on' : ''}" data-id="${c.id}">${c.label}</button>`).join('');
-  $('#chips').querySelectorAll('.chip').forEach(b => b.onclick = () => nearby(b.dataset.id));
+  $('#chips').innerHTML = `<button class="chip ${S.comfort ? 'on' : ''}" id="comfortChip">🌿 Comfort</button>` +
+    CATEGORIES.map(c => `<button class="chip ${S.activeCat === c.id ? 'on' : ''}" data-id="${c.id}">${c.label}</button>`).join('');
+  $('#chips').querySelectorAll('.chip[data-id]').forEach(b => b.onclick = () => nearby(b.dataset.id));
+  $('#comfortChip').onclick = toggleComfort;
 }
 function clearPOIs() { S.poiMarkers.forEach(m => m.remove()); S.poiMarkers = []; S.activeCat = null; renderChips(); }
 async function nearby(id) {
@@ -750,13 +940,20 @@ async function nearby(id) {
 }
 
 /* ---------------- home & saved places ---------------- */
+function comfortLegend() {
+  if (!S.comfort) return '';
+  return `<div class="legend"><span><i style="background:#34c759"></i>Mapped trees</span><span><i style="background:#30b0c7"></i>Covered walkways</span>
+    <span><i style="background:#0a84ff"></i>Drinking water</span><span><i style="background:#af52de"></i>Indoor rest</span>
+    <small>${map.getZoom() < 15 ? 'Zoom in to load shade data. ' : ''}From OpenStreetMap: only trees and covered walkways people have mapped are shown, so real shade may differ.</small></div>`;
+}
 function renderHome() {
   S.lastList = null; renderChips();
+  const lg = comfortLegend();
   if (!S.saved.length) {
-    $('#homeBody').innerHTML = `<h3>Saved</h3><div class="empty">Places you save appear here.<br>Search, or long-press the map to drop a pin.</div>`;
+    $('#homeBody').innerHTML = lg + `<h3>Saved</h3><div class="empty">Places you save appear here.<br>Search, or long-press the map to drop a pin.</div>`;
     return;
   }
-  $('#homeBody').innerHTML = '<h3>Saved</h3><div class="list">' + S.saved.map((p, i) => {
+  $('#homeBody').innerHTML = lg + '<h3>Saved</h3><div class="list">' + S.saved.map((p, i) => {
     const d = S.pos ? dist(hav(S.pos, p.ll)) : '';
     return `<button class="row" data-i="${i}"><div class="ic" style="background:#ff9f0a">★</div>
       <div class="tx"><div class="t">${esc(p.name)}</div><div class="s">${esc(p.sub)}</div></div><div class="d">${d}</div></button>`;
@@ -780,6 +977,8 @@ function openPlace(p) {
   $('#pName').textContent = p.name; $('#pSub').textContent = placeSub(p);
   $('#pGoTxt').textContent = S.pos ? `Walk · ${fmtDur(hav(S.pos, p.ll) * 1.3 / 1.39)}` : 'Walk';
   renderSaveBtn(); showView('vPlace');
+  $('#pStreet').href = `https://www.google.com/maps/@?api=1&map_action=pano&viewpoint=${p.ll[1]},${p.ll[0]}`;
+  nearestExit(p);
   destMarker.setLngLat(p.ll).addTo(map);
   S.follow = false; S.headingUp = false; $('#compassBtn').classList.remove('on'); updateFollowUI();
   map.easeTo({center: p.ll, zoom: Math.max(map.getZoom(), 16), duration: 700, padding: mapPadding()});
@@ -793,9 +992,9 @@ function closeAll() {
 }
 
 /* ---------------- routing ---------------- */
-async function routeValhalla(from, to) {
+async function routeValhalla(from, to, alts = 0, heading = null) {
   const req = {
-    locations: [{lat: from[1], lon: from[0]}, {lat: to[1], lon: to[0]}],
+    locations: [heading != null ? {lat: from[1], lon: from[0], heading: Math.round(heading), heading_tolerance: 60} : {lat: from[1], lon: from[0]}, {lat: to[1], lon: to[0]}],
     costing: 'pedestrian',
     costing_options: {pedestrian: {
       walkway_factor: 0.8,      // prefer footpaths
@@ -806,13 +1005,17 @@ async function routeValhalla(from, to) {
     }},
     directions_options: {units: IMPERIAL ? 'miles' : 'kilometers', language: LANG}
   };
+  if (alts) req.alternates = alts;
   const r = await fetch(`${VALHALLA}?json=${encodeURIComponent(JSON.stringify(req))}`, {signal: AbortSignal.timeout?.(15000)});
   const j = await r.json();
   if (!r.ok || !j.trip) throw new Error(j.error || 'Valhalla ' + r.status);
-  const leg = j.trip.legs[0], k = IMPERIAL ? 1609.344 : 1000;
+  return [j.trip, ...(j.alternates || []).map(a => a.trip)].map(parseValhallaTrip);
+}
+function parseValhallaTrip(trip) {
+  const leg = trip.legs[0], k = IMPERIAL ? 1609.344 : 1000;
   return {
     coords: decodePolyline(leg.shape),
-    time: j.trip.summary.time, src: 'Valhalla',
+    time: trip.summary.time, src: 'Valhalla',
     maneuvers: leg.maneuvers.map(m => ({
       idx: m.begin_shape_index, text: m.instruction,
       alert: m.verbal_transition_alert_instruction, pre: m.verbal_pre_transition_instruction,
@@ -841,27 +1044,69 @@ async function routeOSRM(from, to) {
   }
   return {coords, maneuvers, time: rt.duration, src: 'OSRM'};
 }
-async function getRoute(from, to) {
-  let r;
-  try { r = await routeValhalla(from, to); }
-  catch (e) { console.warn('Valhalla failed, using OSRM foot', e); r = await routeOSRM(from, to); }
-  r.cum = [0];
-  for (let i = 1; i < r.coords.length; i++) r.cum.push(r.cum[i - 1] + hav(r.coords[i - 1], r.coords[i]));
-  r.dist = r.cum[r.cum.length - 1];
-  return r;
+async function getRoutes(from, to, alts = 0) {
+  let rs;
+  try { rs = await routeValhalla(from, to, alts, S.nav && isMoving() ? S.gpsHeading : null); }
+  catch (e) { console.warn('Valhalla failed, using OSRM foot', e); rs = [await routeOSRM(from, to)]; }
+  for (const r of rs) {
+    r.cum = [0];
+    for (let i = 1; i < r.coords.length; i++) r.cum.push(r.cum[i - 1] + hav(r.coords[i - 1], r.coords[i]));
+    r.dist = r.cum[r.cum.length - 1];
+  }
+  return rs;
+}
+const pct = x => Math.round(x * 100) + '%';
+// fastest route, or with "prefer shade" the alternative with the most mapped trees / cover (at most 30% longer)
+async function planRoute(from, to) {
+  const rs = await getRoutes(from, to, S.preferShade ? 2 : 0), fastest = rs[0];
+  if (S.comfort || S.preferShade) {
+    let w = 180, s = 90, e = -180, n = -90;
+    for (const r of rs) for (const c of r.coords) { w = Math.min(w, c[0]); e = Math.max(e, c[0]); s = Math.min(s, c[1]); n = Math.max(n, c[1]); }
+    const loaded = await loadComfortBBox(w - 0.0005, s - 0.0005, e + 0.0005, n + 0.0005);
+    for (const r of rs) { r.shade = loaded ? shadeScore(r) : null; r.shadeErr = loaded ? '' : 'Shade data couldn’t be loaded for this route.'; }
+  }
+  let best = fastest;
+  if (S.preferShade) {
+    const c = rs.filter(r => r.shade != null && r.dist <= fastest.dist * 1.3).sort((a, b) => b.shade - a.shade)[0];
+    if (c && c !== fastest && c.shade - (fastest.shade || 0) >= 0.05) {
+      best = c; best.shadeNote = `Shadier route: ${pct(c.shade)} near mapped trees or cover (fastest: ${pct(fastest.shade || 0)}), ${fmtDur(Math.max(60, c.time - fastest.time))} longer.`;
+    } else best.shadeNote = rs.length > 1 ? 'The fastest route is already the shadiest mapped option.' : 'No alternative walking routes found here.';
+  }
+  return best;
+}
+const getRoute = async (from, to) => (await getRoutes(from, to))[0];
+const EMPTY_LINE = {type: 'FeatureCollection', features: []};
+const lineFC = cs => cs.length > 1 ? {type: 'Feature', properties: {}, geometry: {type: 'LineString', coordinates: cs}} : EMPTY_LINE;
+function arrowImage() {   // white chevron pointing along the line (east = direction of travel)
+  const c = document.createElement('canvas'); c.width = c.height = 48; const g = c.getContext('2d');
+  g.strokeStyle = '#fff'; g.lineWidth = 7; g.lineCap = 'round'; g.lineJoin = 'round';
+  g.beginPath(); g.moveTo(16, 10); g.lineTo(32, 24); g.lineTo(16, 38); g.stroke();
+  return g.getImageData(0, 0, 48, 48);
+}
+// split the route at my snapped position: walked part (grey), section to the next turn (bright), rest with arrows
+function updateRouteProgress(r, snap, ni) {
+  const c = r.coords, i = snap.idx, pt = snap.point, end = Math.max(i + 1, r.maneuvers[ni]?.idx ?? c.length - 1);
+  map.getSource('route-done')?.setData(lineFC(c.slice(0, i + 1).concat([pt])));
+  map.getSource('route-next')?.setData(lineFC([pt].concat(c.slice(i + 1, end + 1))));
+  map.getSource('route-ahead')?.setData(lineFC([pt].concat(c.slice(i + 1))));
 }
 function routeGeoJSON() {
   return {type: 'FeatureCollection', features: S.route ? [{type: 'Feature', properties: {}, geometry: {type: 'LineString', coordinates: S.route.coords}}] : []};
 }
-function setRoute(r) { S.route = r; map.getSource('route')?.setData(routeGeoJSON()); }
+function setRoute(r) {
+  S.route = r; map.getSource('route')?.setData(routeGeoJSON());
+  map.getSource('route-done')?.setData(EMPTY_LINE); map.getSource('route-next')?.setData(EMPTY_LINE);
+  map.getSource('route-ahead')?.setData(r ? lineFC(r.coords) : EMPTY_LINE);
+}
 
 async function previewRoute() {
   if (!S.pos) { toast('Waiting for your GPS location…'); return; }
   const dest = S.place;
   $('#pGoTxt').textContent = 'Finding walking route…';
   try {
-    const r = await getRoute(S.pos, dest.ll);
+    const r = await planRoute(S.pos, dest.ll);
     if (S.place !== dest) return;
+    renderRouteComfort(r);
     setRoute(r);
     $('#rTime').innerHTML = fmtDur(r.time).replace(/ (min)$/, '<small>min</small>');
     $('#rMeta').textContent = `${dist(r.dist)} · arrive ${clock(new Date(Date.now() + r.time * 1000))} · to ${dest.name}`;
@@ -883,6 +1128,148 @@ $('#rStepsBtn').onclick = () => {
   const h = $('#rSteps').classList.toggle('hidden');
   $('#rStepsBtn').textContent = h ? `Show steps (${S.route?.maneuvers.length || 0})` : 'Hide steps';
 };
+
+/* ---------------- walking comfort (OpenStreetMap + Open-Meteo) ---------------- */
+const comfort = {cells: new Map(), feats: new Map()};
+const CF_LAYERS = ['cf-trees', 'cf-treerow', 'cf-covered', 'cf-water', 'cf-rest'];
+const comfortGeoJSON = () => ({type: 'FeatureCollection', features: [...comfort.feats.values()]});
+function addComfortLayers() {
+  map.addSource('comfort', {type: 'geojson', data: comfortGeoJSON()});
+  const vis = S.comfort ? 'visible' : 'none', size = ['interpolate', ['linear'], ['zoom'], 13, 4, 18, 9];
+  map.addLayer({id: 'cf-trees', type: 'circle', source: 'comfort', minzoom: 15, filter: ['==', ['get', 'k'], 'tree'], layout: {visibility: vis},
+    paint: {'circle-color': '#34c759', 'circle-opacity': 0.55, 'circle-radius': ['interpolate', ['linear'], ['zoom'], 15, 1.5, 19, 6]}}, 'route-casing');
+  map.addLayer({id: 'cf-treerow', type: 'line', source: 'comfort', filter: ['==', ['get', 'k'], 'treerow'], layout: {visibility: vis, 'line-cap': 'round'},
+    paint: {'line-color': '#34c759', 'line-opacity': 0.75, 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 2, 19, 8]}}, 'route-casing');
+  map.addLayer({id: 'cf-covered', type: 'line', source: 'comfort', filter: ['==', ['get', 'k'], 'covered'], layout: {visibility: vis, 'line-cap': 'round'},
+    paint: {'line-color': '#30b0c7', 'line-width': ['interpolate', ['linear'], ['zoom'], 14, 3, 19, 10]}}, 'route-casing');
+  map.addLayer({id: 'cf-water', type: 'circle', source: 'comfort', filter: ['==', ['get', 'k'], 'water'], layout: {visibility: vis},
+    paint: {'circle-color': '#0a84ff', 'circle-radius': size, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2}});
+  map.addLayer({id: 'cf-rest', type: 'circle', source: 'comfort', filter: ['==', ['get', 'k'], 'rest'], layout: {visibility: vis},
+    paint: {'circle-color': '#af52de', 'circle-radius': size, 'circle-stroke-color': '#fff', 'circle-stroke-width': 2}});
+}
+for (const id of ['cf-water', 'cf-rest']) map.on('click', id, e => {
+  const f = e.features?.[0]; if (!f || S.nav) return;
+  openPlace({name: f.properties.name, sub: f.properties.sub, kind: '', ll: f.geometry.coordinates});
+});
+async function overpass(q) {
+  for (const ep of OVERPASS) {
+    try {
+      const r = await fetch(ep, {method: 'POST', body: 'data=' + encodeURIComponent(q),
+        headers: {'Content-Type': 'application/x-www-form-urlencoded'}, signal: AbortSignal.timeout?.(25000)});
+      if (r.ok) return await r.json();
+    } catch {}
+  }
+  throw new Error('Overpass unavailable');
+}
+const CELL = 0.01;   // ~1 km grid; each cell is fetched once
+async function loadComfortBBox(w, s, e, n) {
+  const need = [];
+  for (let x = Math.floor(w / CELL); x <= Math.floor(e / CELL); x++)
+    for (let y = Math.floor(s / CELL); y <= Math.floor(n / CELL); y++) if (comfort.cells.get(x + ',' + y) !== 'ok') need.push([x, y]);
+  if (!need.length) return true;
+  if (need.length > 20) return false;            // area too large to check quickly
+  const xs = need.map(c => c[0]), ys = need.map(c => c[1]);
+  const bb = [Math.min(...ys) * CELL, Math.min(...xs) * CELL, (Math.max(...ys) + 1) * CELL, (Math.max(...xs) + 1) * CELL].map(v => v.toFixed(4));
+  const q = `[out:json][timeout:25][bbox:${bb}];` +
+    `(way[highway][covered~"^(yes|arcade|colonnade)$"];way[highway][tunnel=building_passage];way[highway][indoor=yes];);out geom qt;` +
+    `way[natural=tree_row];out geom qt;node[natural=tree];out skel qt 5000;node[amenity=drinking_water];out qt;` +
+    `(nwr[shop=mall];nwr[amenity=library];nwr[amenity=community_centre];);out center qt;`;
+  try {
+    const d = await overpass(q);
+    for (const el of d.elements) {
+      const t = el.tags || {}, id = el.type + el.id;
+      if (el.type === 'way' && el.geometry) comfort.feats.set(id, {type: 'Feature', properties: {k: t.natural === 'tree_row' ? 'treerow' : 'covered'},
+        geometry: {type: 'LineString', coordinates: el.geometry.map(g => [g.lon, g.lat])}});
+      else if (el.type === 'node' && !el.tags) comfort.feats.set(id, {type: 'Feature', properties: {k: 'tree'}, geometry: {type: 'Point', coordinates: [el.lon, el.lat]}});
+      else {
+        const ll = el.lon != null ? [el.lon, el.lat] : el.center ? [el.center.lon, el.center.lat] : null; if (!ll) continue;
+        const water = t.amenity === 'drinking_water';
+        const kind = water ? 'Drinking water' : t.shop === 'mall' ? 'Shopping centre' : t.amenity === 'library' ? 'Library' : 'Community centre';
+        comfort.feats.set(id, {type: 'Feature', properties: {k: water ? 'water' : 'rest', name: t.name || kind, sub: kind + (t.opening_hours ? ' · ' + t.opening_hours : '')},
+          geometry: {type: 'Point', coordinates: ll}});
+      }
+    }
+    need.forEach(c => comfort.cells.set(c[0] + ',' + c[1], 'ok'));
+    map.getSource('comfort')?.setData(comfortGeoJSON());
+    return true;
+  } catch { return false; }
+}
+let cfT = null;
+function refreshComfortView() {
+  clearTimeout(cfT);
+  if (!S.comfort || map.getZoom() < 15) return;
+  cfT = setTimeout(() => { const b = map.getBounds(); loadComfortBBox(b.getWest(), b.getSouth(), b.getEast(), b.getNorth()); }, 500);
+}
+map.on('moveend', refreshComfortView);
+function toggleComfort() {
+  S.comfort = !S.comfort; localStorage.comfort = S.comfort ? '1' : '0';
+  for (const id of CF_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', S.comfort ? 'visible' : 'none');
+  if (S.comfort) { refreshComfortView(); loadWeather(); }
+  if ($('#q').value.trim() || S.activeCat) renderChips(); else renderHome();
+}
+// share of the route (sampled every ~10 m) within 10 m of a mapped tree, tree row or covered walkway
+function shadeScore(route) {
+  const G = 0.0004, grid = new Map(), put = c => { const k = Math.floor(c[0] / G) + ',' + Math.floor(c[1] / G); (grid.get(k) || grid.set(k, []).get(k)).push(c); };
+  let any = false;
+  for (const f of comfort.feats.values()) {
+    const k = f.properties.k;
+    if (k === 'tree') { put(f.geometry.coordinates); any = true; }
+    else if (k === 'treerow' || k === 'covered') {
+      any = true; const l = f.geometry.coordinates;
+      for (let i = 0; i < l.length - 1; i++) { const n = Math.max(1, Math.ceil(hav(l[i], l[i + 1]) / 5)); for (let j = 0; j <= n; j++) put([l[i][0] + (l[i + 1][0] - l[i][0]) * j / n, l[i][1] + (l[i + 1][1] - l[i][1]) * j / n]); }
+    }
+  }
+  if (!any) return 0;
+  const near = q => { const cx = Math.floor(q[0] / G), cy = Math.floor(q[1] / G);
+    for (let x = cx - 1; x <= cx + 1; x++) for (let y = cy - 1; y <= cy + 1; y++) for (const c of grid.get(x + ',' + y) || []) if (hav(q, c) <= 10) return true;
+    return false; };
+  let shaded = 0, total = 0; const c = route.coords;
+  for (let i = 0; i < c.length - 1; i++) {
+    const L = hav(c[i], c[i + 1]), n = Math.max(1, Math.round(L / 10));
+    for (let j = 0; j < n; j++) { const t = (j + 0.5) / n, q = [c[i][0] + (c[i + 1][0] - c[i][0]) * t, c[i][1] + (c[i + 1][1] - c[i][1]) * t];
+      total += L / n; if (near(q)) shaded += L / n; }
+  }
+  return total ? shaded / total : 0;
+}
+function waterNearRoute(r, m = 60) {
+  let n = 0;
+  for (const f of comfort.feats.values()) if (f.properties.k === 'water' && snapToRoute(f.geometry.coordinates, r, 0).dist <= m) n++;
+  return n;
+}
+function renderRouteComfort(r) {
+  $('#rShadeSw').checked = S.preferShade;
+  const sh = r.shade != null ? (r.shade > 0 ? `🌳 ${pct(r.shade)} of this route is near mapped trees or covered walkways.` : 'No mapped trees or covered walkways along this route.') : '';
+  $('#rShade').textContent = r.shadeErr || (r.shadeNote?.startsWith('Shadier') ? r.shadeNote : [sh, r.shadeNote].filter(Boolean).join(' ')) ||
+    'Turn on Comfort or “Prefer shaded route” to check mapped shade.';
+  const lvl = heatLevel(S.wx?.feels), h = $('#rHeat');
+  if (lvl) {
+    const water = S.comfort || S.preferShade ? waterNearRoute(r) : null;
+    h.textContent = `☀︎ Feels like ${Math.round(S.wx.feels)}°C – heat ${lvl[1].toLowerCase()}. Carry water` +
+      (water ? `; ${water} mapped drinking fountain${water === 1 ? '' : 's'} along this route.` : water === 0 ? '; no mapped drinking fountains along this route.' : '.');
+    h.classList.remove('hidden');
+  } else h.classList.add('hidden');
+}
+$('#rShadeSw').onchange = () => { S.preferShade = $('#rShadeSw').checked; localStorage.preferShade = S.preferShade ? '1' : '0'; if (S.place) previewRoute(); };
+
+// weather: real current conditions from Open-Meteo (refreshed every 10 min)
+// heat levels use the US National Weather Service heat-index bands on the "feels like" temperature
+const HEAT = [[51.7, 'Extreme danger', '#ff3b30'], [39.4, 'Danger', '#ff453a'], [32.2, 'Extreme caution', '#ff9f0a'], [26.7, 'Caution', '#ffd60a']];
+const heatLevel = f => f == null ? null : HEAT.find(h => f >= h[0]) || null;
+async function loadWeather() {
+  if (!S.pos || (S.wx && Date.now() - S.wx.t < 10 * 60e3 && hav(S.wx.ll, S.pos) < 5000)) return;
+  try {
+    const r = await fetch(`${OPEN_METEO}?latitude=${S.pos[1].toFixed(3)}&longitude=${S.pos[0].toFixed(3)}&current=temperature_2m,apparent_temperature`,
+      {signal: AbortSignal.timeout?.(10000)});
+    const c = (await r.json()).current; if (!c) return;
+    S.wx = {t: Date.now(), ll: S.pos, temp: c.temperature_2m, feels: c.apparent_temperature};
+    pillT = -1e9; updatePill();
+    const lvl = heatLevel(S.wx.feels), el = $('#heat');
+    if (lvl) { el.textContent = `⚠︎ Heat ${lvl[1].toLowerCase()} · feels ${Math.round(S.wx.feels)}°C`; el.style.background = lvl[2]; el.classList.remove('hidden'); }
+    else el.classList.add('hidden');
+  } catch {}
+}
+setInterval(loadWeather, 10 * 60e3 + 1000);
+$('#heat').onclick = () => toast('Based on the current “feels like” temperature (Open-Meteo) and US National Weather Service heat-index bands. Not an official alert.', 6000);
 
 /* ---------------- voice ---------------- */
 function speak(text, interrupt = true) {
@@ -916,13 +1303,14 @@ $('#rStart').onclick = () => {
   document.body.classList.add('navigating');
   $('#banner').classList.remove('hidden'); $('#muteBtn').classList.remove('hidden'); renderMute();
   clearPOIs(); showView('vNav'); updateFollowUI();
-  navUpdate();
+  S.wrongWay = 0; A.camBrgTo = null; A.camBrg = null;
+  navUpdate(); navCamera(700);
 };
 $('#nEnd').onclick = () => endNav(false);
 $('#aDone').onclick = () => { showView('vHome'); closeAll(); };
 
 function endNav(arrived) {
-  S.nav = false; S.rerouting = false;
+  S.nav = false; S.rerouting = false; A.camBrgTo = A.camBrg = null;
   document.body.classList.remove('navigating');
   $('#banner').classList.add('hidden'); $('#muteBtn').classList.add('hidden'); $('#warn').classList.add('hidden'); updateFollowUI();
   S.wake?.release?.(); S.wake = null;
@@ -936,7 +1324,7 @@ async function reroute() {
   S.rerouting = true; S.lastReroute = Date.now();
   toast('Rerouting…'); speak('Rerouting');
   try {
-    const r = await getRoute(S.pos, S.place.ll);
+    const r = await planRoute(S.pos, S.place.ll);
     if (!S.nav) return;
     setRoute(r); S.progIdx = 0; S.offCount = 0; S.spoken = new Set(); S.nextIdx = -1;
     navUpdate();
@@ -946,11 +1334,18 @@ async function reroute() {
 
 function navUpdate() {
   const r = S.route, p = S.pos; if (!S.nav || !r || !p) return;
-  const snap = snapToRoute(p, r, S.progIdx);
-  const tol = Math.min(50, Math.max(25, (S.acc || 10) * 0.8));
-  const onRoute = snap.dist <= tol;
+  const snap = snapToRoute(p, r, S.progIdx), acc = S.acc ?? 50;
+  const onRoute = snap.dist <= Math.max(25, 1.5 * acc);
+  // draw the dot on the path only when GPS is good and we're clearly on it; otherwise show the real fix
+  const confident = acc <= 20 && snap.dist <= Math.max(10, acc);
   if (onRoute) { S.offCount = 0; S.progIdx = snap.idx; }
-  else if (S.acc <= 60 && ++S.offCount >= 3 && Date.now() - S.lastReroute > 8000) reroute();
+  else if (acc <= 40 && ++S.offCount >= 3 && Date.now() - S.lastReroute > 8000) reroute();   // never reroute on a poor fix
+  // wrong way: walking steadily against the route direction (GPS course, not compass)
+  const moving = isMoving();
+  if (onRoute && moving && acc <= 30 && Math.abs(((S.gpsHeading - snap.bearing + 540) % 360) - 180) > 120) {
+    if (++S.wrongWay === 4) speak('You are walking the wrong way. Turn around.');
+    if (S.wrongWay >= 10 && Date.now() - S.lastReroute > 8000) { S.wrongWay = 0; reroute(); }
+  } else S.wrongWay = 0;
 
   const remaining = Math.max(0, r.dist - snap.along);
   // arrival
@@ -972,10 +1367,10 @@ function navUpdate() {
     S.nextIdx = ni;
   }
   if (toTurn <= 75 && toTurn > 30 && !S.spoken.has('a' + ni) && m.kind !== 'arrive') {
-    S.spoken.add('a' + ni); speak(`In ${spokenDist(toTurn)}, ${m.alert || m.text}`);
+    S.spoken.add('a' + ni); speak(`In ${spokenDist(toTurn)}, ${m.alert || m.text}`); navigator.vibrate?.([120, 80, 120]);
   }
   if (toTurn <= 18 && !S.spoken.has('p' + ni)) {
-    S.spoken.add('p' + ni); S.spoken.add('a' + ni); speak(m.pre || m.text);
+    S.spoken.add('p' + ni); S.spoken.add('a' + ni); speak(m.pre || m.text); navigator.vibrate?.([250]);
   }
 
   // banner
@@ -987,8 +1382,10 @@ function navUpdate() {
   if (!onRoute) {
     w.dataset.off = '1'; w.classList.remove('hidden');
     w.textContent = S.rerouting ? '↻ Off route – finding a new walking route…'
-      : S.acc > 60 ? `⚠︎ Weak GPS (±${dist(S.acc)}) – can't tell if you're on route`
+      : acc > 40 ? `⚠︎ Weak GPS (±${dist(S.acc)}) – can't tell if you're on route`
       : `⚠︎ Off route – ${dist(snap.dist)} from the blue line`;
+  } else if (S.wrongWay >= 4) {
+    w.dataset.off = '1'; w.classList.remove('hidden'); w.textContent = '↩︎ Wrong way – turn around';
   } else { delete w.dataset.off; updateAccuracy(); }
 
   // stats
@@ -996,15 +1393,59 @@ function navUpdate() {
   $('#nArr').textContent = clock(new Date(Date.now() + secs * 1000));
   $('#nTime').textContent = Math.max(1, Math.round(secs / 60));
   const [dv, du] = fmtDist(remaining); $('#nDist').textContent = dv; $('#nDistU').textContent = du;
+  $('#nProg').style.width = Math.min(100, Math.max(0, 100 * snap.along / r.dist)).toFixed(1) + '%';
 
   // marker + camera
-  const shown = onRoute ? snap.point : p;
-  const hdg = onRoute ? snap.bearing : (S.gpsHeading ?? S.compass ?? map.getBearing());
-  meMarker.setLngLat(shown).setRotation(hdg); meEl.classList.add('hdg');
-  if (S.follow) {
-    map.easeTo({center: shown, bearing: hdg, pitch: PITCH(true), zoom: 18, duration: 1000, easing: t => t,
-      padding: {top: innerHeight * 0.38, bottom: sheetHeight(), left: 0, right: 0}});
-  }
+  const shown = confident ? snap.point : p;
+  // walking: marker and camera follow the path (or GPS course); standing still: camera holds, marker shows the compass
+  const mBrg = moving ? (onRoute ? snap.bearing : S.gpsHeading) : (S.compass ?? (onRoute ? snap.bearing : null));
+  const cBrg = moving ? (onRoute ? snap.bearing : S.gpsHeading) : (A.camBrgTo ?? (onRoute ? snap.bearing : map.getBearing()));
+  meEl.classList.add('hdg');
+  moveMarker(shown, mBrg, cBrg);
+  if (onRoute) updateRouteProgress(r, snap, ni);
+}
+
+/* ---------------- options: battery saver, offline area, native-only features ---------------- */
+function applySaver(first) {
+  $('#saverSw').checked = S.saver;
+  map.setPixelRatio(S.saver || PERF.level ? 1 : Math.min(devicePixelRatio || 1, 2));
+  if (map.getLayer('cf-trees')) map.setLayoutProperty('cf-trees', 'visibility', S.comfort && !S.saver ? 'visible' : 'none');
+  if (!first) { startGPS(); toast(S.saver ? 'Battery saver on – lower map detail, low-power location while browsing' : 'Battery saver off'); }
+}
+$('#saverSw').onchange = () => { S.saver = $('#saverSw').checked; localStorage.saver = S.saver ? '1' : '0'; applySaver(); };
+const lon2x = (lon, z) => Math.floor((lon + 180) / 360 * 2 ** z);
+const lat2y = (lat, z) => Math.floor((1 - Math.log(Math.tan(rad(lat)) + 1 / Math.cos(rad(lat))) / Math.PI) / 2 * 2 ** z);
+$('#offlineBtn').onclick = async () => {
+  const tpl = map.getSource('openmaptiles')?.tiles?.[0];
+  if (!tpl || !('serviceWorker' in navigator)) { toast('Offline saving needs the standard map and the installed app'); return; }
+  const b = map.getBounds(), urls = [];
+  for (let z = 12; z <= 15; z++)
+    for (let x = lon2x(b.getWest(), z); x <= lon2x(b.getEast(), z); x++)
+      for (let y = lat2y(b.getNorth(), z); y <= lat2y(b.getSouth(), z); y++) urls.push(tpl.replace('{z}', z).replace('{x}', x).replace('{y}', y));
+  if (urls.length > 800) { toast('Zoom in a little – that area is too large to save'); return; }
+  let done = 0, fail = 0; const q = urls.slice();
+  const worker = async () => { while (q.length) { const u = q.pop(); try { (await fetch(u)).ok ? done++ : fail++; } catch { fail++; } if ((done + fail) % 25 === 0) $('#offlineNote').textContent = `Saving… ${done + fail}/${urls.length}`; } };
+  await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
+  $('#offlineNote').textContent = fail ? `Saved ${done} of ${urls.length} map tiles (${fail} failed – try again online).` : `Saved ${done} map tiles. This area's standard map now works offline.`;
+};
+$('#nativeNote').onclick = () => toast('iPhone web apps can’t show Live Activities or the Dynamic Island, can’t vibrate (Safari ignores vibration), and stop running when the screen locks. These need a native iOS app built with Xcode (ActivityKit, Core Location background mode).', 9000);
+
+// nearest station exit for the selected place (OpenStreetMap: numbered subway / station entrances)
+async function nearestExit(place) {
+  const el = $('#pExit'); el.textContent = '';
+  const q = `[out:json][timeout:15];(node[railway=subway_entrance](around:600,${place.ll[1]},${place.ll[0]});node[railway=train_station_entrance](around:600,${place.ll[1]},${place.ll[0]});node[railway=station](around:900,${place.ll[1]},${place.ll[0]}););out qt;`;
+  try {
+    const d = await overpass(q); if (S.place !== place) return;
+    const exits = d.elements.filter(e => e.tags?.railway !== 'station').map(e => ({e, d: hav(place.ll, [e.lon, e.lat])})).sort((a, b) => a.d - b.d);
+    const stations = d.elements.filter(e => e.tags?.railway === 'station').map(e => ({e, d: hav(place.ll, [e.lon, e.lat])})).sort((a, b) => a.d - b.d);
+    if (!exits.length && !stations.length) { el.textContent = 'No mapped station exits within 600 m.'; return; }
+    const st = stations[0]?.e.tags || {}, en = st['name:en'], ja = st['name:ja'] || st.name;
+    const stName = [en, ja].filter((v, i, a) => v && a.indexOf(v) === i).join(' · ');
+    if (exits.length) {
+      const x = exits[0].e.tags || {}, ref = x.ref || x['ref:exit'] || '', nm = x['name:en'] || x.name || '';
+      el.textContent = `🚇 Best exit: ${ref ? 'Exit ' + ref : (nm || 'Station entrance')}${stName ? ' – ' + stName : ''} · ${dist(exits[0].d)} from here (OpenStreetMap)`;
+    } else el.textContent = `🚉 Nearest station: ${stName || 'Station'} · ${dist(stations[0].d)} (no exits mapped)`;
+  } catch { if (S.place === place) el.textContent = 'Station exit data is unavailable right now.'; }
 }
 
 /* ---------------- one-thumb control placement ---------------- */
@@ -1027,7 +1468,7 @@ $('#dimBtn').onclick = () => {
   S.mode3d = !S.mode3d; S.has3d = true; localStorage.mode3d = S.mode3d ? '1' : '0';
   apply3D(); toast(S.mode3d ? '3D map' : '2D map');
 };
-renderHome(); renderMute(); updateFollowUI(); renderPicker(); apply3D(false);
+renderHome(); renderMute(); updateFollowUI(); renderPicker(); apply3D(false); applySaver(true);
 startGPS();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
