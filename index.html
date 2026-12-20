@@ -1432,7 +1432,7 @@ const odptCfg = () => ({key: localStorage.odptKey || '', base: localStorage.odpt
 const odptClient = () => odptCfg().key ? ODPT.create({key: odptCfg().key, base: odptCfg().base, storage: localStorage}) : null;
 const jaEn = t => !t ? '' : t.en && t.en !== t.ja ? `${esc(t.en)} <span style="color:var(--sub)">${esc(t.ja)}</span>` : esc(t.ja || t.en || '');
 const hhmm = d => d ? new Date(d).toLocaleTimeString(LANG, {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo'}) : '';   // transit screens use Japan time throughout
-const odptErr = e => e?.kind === 'auth' ? 'ODPT refused the key – check it in Options › Japan transit data.'
+const odptErr = e => e?.kind === 'auth' ? 'ODPT refused the key – check it under map layers › Japan transit data.'
   : e?.kind === 'network' ? 'Can’t reach ODPT right now (no connection?).' : e?.kind === 'rate' ? 'ODPT rate limit – try again in a minute.' : (e?.message || 'ODPT error');
 function renderTransitNote() {
   const c = odptCfg();

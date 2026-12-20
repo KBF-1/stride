@@ -99,11 +99,13 @@ final class SelfTest {
             }
         }
         points.append(c[c.count - 1])
+        // a real walk keeps reporting GPS after arrival: stand at the end for a few more fixes
+        points += Array(repeating: c[c.count - 1], count: 3)
         log("walking \(points.count) fixes along \(Int(route.length)) m")
         let t0 = Date()
         var i = 0
         func step() {
-            guard i < points.count, NavigationCoordinator.shared.engine != nil else {
+            guard i < points.count else {
                 after(4) { [self] in done() }
                 return
             }
