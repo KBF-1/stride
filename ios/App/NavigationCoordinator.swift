@@ -17,7 +17,8 @@ final class NavigationCoordinator {
     private var lastSnapshot: NavigationSnapshot?
     private var lastWatchSend = Date.distantPast
 
-    private var inBackground: Bool { UIApplication.shared.applicationState != .active }
+    /// .inactive (an alert or Control Center over the app) is not background: the web app is still guiding then.
+    private var inBackground: Bool { UIApplication.shared.applicationState == .background }
 
     /// Called for a new route and after every reroute.
     func start(route: Route, muted: Bool) {

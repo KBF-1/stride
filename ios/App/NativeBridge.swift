@@ -36,16 +36,18 @@ final class NativeBridge: NSObject, WKScriptMessageHandler {
         }
     }
 
-    private var appIsActive: Bool { UIApplication.shared.applicationState == .active }
+    /// The web view keeps running while a system alert or Control Center covers the app (.inactive);
+    /// only in the background is it suspended, so only then are fixes not forwarded.
+    private var webViewRunning: Bool { UIApplication.shared.applicationState != .background }
 
     func sendFix(_ l: CLLocation) {
-        guard appIsActive else { return }       // the web view is suspended in the background
+        guard webViewRunning else { return }       // the web view is suspended in the background
         let ms = Int64(l.timestamp.timeIntervalSince1970 * 1000)
         js("window.FootpathWeb&&FootpathWeb.fix(\(l.coordinate.latitude),\(l.coordinate.longitude),\(l.horizontalAccuracy),\(num(l.speed)),\(num(l.course)),\(ms))")
     }
 
     func sendHeading(_ degrees: Double) {
-        guard appIsActive, degrees.isFinite else { return }
+        guard webViewRunning, degrees.isFinite else { return }
         js("window.FootpathWeb&&FootpathWeb.heading(\(degrees))")
     }
 

@@ -3,6 +3,7 @@ import ActivityKit
 import CoreLocation
 import FootpathKit
 import Foundation
+import UIKit
 import WebKit
 
 /// End-to-end check used by CI on the iOS Simulator (launch argument -FootpathSelfTest; Debug builds only).
@@ -25,6 +26,14 @@ final class SelfTest {
 
     private init(webView: WKWebView) { self.webView = webView }
 
+    private var appState: String {
+        switch UIApplication.shared.applicationState {
+        case .active: return "active"
+        case .inactive: return "inactive (a system alert or sheet covers the app)"
+        case .background: return "background"
+        @unknown default: return "unknown"
+        }
+    }
     private func log(_ s: String) { print("SELFTEST \(s)"); fflush(stdout) }
     private func check(_ ok: Bool, _ what: String) {
         log((ok ? "ok   " : "FAIL ") + what)
@@ -101,7 +110,7 @@ final class SelfTest {
         points.append(c[c.count - 1])
         // a real walk keeps reporting GPS after arrival: stand at the end for a few more fixes
         points += Array(repeating: c[c.count - 1], count: 3)
-        log("walking \(points.count) fixes along \(Int(route.length)) m")
+        log("walking \(points.count) fixes along \(Int(route.length)) m; app state: \(appState)")
         let t0 = Date()
         var i = 0
         func step() {
@@ -133,9 +142,10 @@ final class SelfTest {
 
     private func done() {
         logActivity("at the end")
+        log("app state: \(appState)")
         log("native events: \(events.count) – \(events.map { String($0.prefix(40)) }.joined(separator: " | "))")
         check(NavigationCoordinator.shared.engine == nil, "native navigation finished at the destination")
-        js("JSON.stringify({nav: S.nav, arrivedView: !document.querySelector('#vArrived').classList.contains('hidden')})") { [self] r in
+        js("JSON.stringify({nav: S.nav, arrivedView: !document.querySelector('#vArrived').classList.contains('hidden'), pos: S.pos, lastFix: lastFixT})") { [self] r in
             log("web after walk \(r)")
             check(r.contains("\"arrivedView\":true"), "web app shows the arrival screen")
             finish()
