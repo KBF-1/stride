@@ -43,6 +43,16 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;paddin
 #pill{position:fixed;left:12px;top:calc(var(--safe-t) + 12px);z-index:5;padding:7px 12px;border-radius:12px;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums}
 #pill .dim{color:var(--sub);font-weight:500}
 body.navigating #pill{display:none}
+#mapPicker{position:fixed;right:68px;top:calc(var(--safe-t) + 12px);z-index:12;border-radius:18px;padding:12px 14px 14px;width:min(290px,calc(100vw - 90px))}
+body.navigating #mapPicker{top:calc(var(--safe-t) + 118px)}
+.mpHead{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.mpRow{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mpOpt{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:15px;font-weight:600}
+.mpImg{width:100%;aspect-ratio:1;border-radius:16px;overflow:hidden;border:3px solid transparent;background:#5b6b4a}
+.mpImg img{width:100%;height:100%;object-fit:cover;display:block}
+.mpOpt.on .mpImg{border-color:var(--accent)}
+.mpOpt.on span{color:var(--accent)}
+.mpStd{background:linear-gradient(35deg,transparent 46%,#fff 46% 54%,transparent 54%),linear-gradient(-60deg,transparent 47%,#f7d77c 47% 53%,transparent 53%),linear-gradient(0deg,#cfe8b8 0 30%,#f2efe9 30%)}
 #recenter{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--safe-b) + 112px);z-index:6;padding:11px 20px;border-radius:22px;font-weight:600;color:var(--accent)}
 
 /* bottom sheet */
@@ -100,6 +110,8 @@ body.navigating .fabs{top:calc(var(--safe-t) + 118px)}
 .navstats .st{flex:1;text-align:center}
 .navstats .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .navstats .v.eta{color:var(--ok)}
+.navstats .v{white-space:nowrap}
+.navstats .v.eta{font-size:clamp(17px,5.2vw,24px)}
 .navstats .k{font-size:13px;color:var(--sub);font-weight:500}
 .endbtn{height:46px;padding:0 20px;border-radius:23px;background:var(--danger);color:#fff;font-weight:700;flex:none}
 
@@ -131,6 +143,9 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
   <button id="locBtn" class="fab" aria-label="Show my location">
     <svg viewBox="0 0 24 24" fill="currentColor"><path d="M21 3 3 10.5l7.2 2.3L12.5 20z"/></svg>
   </button>
+  <button id="layersBtn" class="fab" aria-label="Map type">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/></svg>
+  </button>
   <button id="themeBtn" class="fab" aria-label="Appearance">
     <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/></svg>
   </button>
@@ -138,6 +153,14 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
 </div>
 
 <button id="recenter" class="glass hidden">Re-center</button>
+
+<div id="mapPicker" class="glass hidden">
+  <div class="mpHead"><b>Choose Map</b><button class="close" id="mpClose">✕</button></div>
+  <div class="mpRow">
+    <button class="mpOpt" data-type="standard"><div class="mpImg mpStd"></div><span>Standard</span></button>
+    <button class="mpOpt" data-type="satellite"><div class="mpImg"><img id="mpSatImg" alt=""></div><span>Satellite</span></button>
+  </div>
+</div>
 
 <div id="banner" class="hidden">
   <div class="ico" id="bIcon"></div>
@@ -215,11 +238,26 @@ const STYLE = {
   light: 'https://tiles.openfreemap.org/styles/liberty',
   dark:  'https://tiles.openfreemap.org/styles/dark'
 };
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+const SAT_STYLE = {
+  version: 8,
+  sources: {
+    sat: {type: 'raster', tileSize: 256, maxzoom: 19, tiles: [ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+          attribution: 'Imagery © Esri, Maxar, Earthstar Geographics, GIS User Community'},
+    roads: {type: 'raster', tileSize: 256, maxzoom: 18, tiles: [ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}']},
+    places: {type: 'raster', tileSize: 256, maxzoom: 18, tiles: [ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}']}
+  },
+  layers: [
+    {id: 'sat', type: 'raster', source: 'sat'},
+    {id: 'roads', type: 'raster', source: 'roads', paint: {'raster-opacity': 0.7}},
+    {id: 'places', type: 'raster', source: 'places'}
+  ]
+};
 const VALHALLA = 'https://valhalla1.openstreetmap.de/route';
 const OSRM_FOOT = 'https://routing.openstreetmap.de/routed-foot/route/v1/foot/';
 const PHOTON = 'https://photon.komoot.io';
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter'];
-const IMPERIAL = /-(US|LR|MM)$/i.test(navigator.language || '');
+const IMPERIAL = false;   // always metric (meters / kilometers)
 const VALHALLA_LANGS = ['bg-BG','ca-ES','cs-CZ','da-DK','de-DE','el-GR','en-GB','en-US','es-ES','et-EE','fi-FI','fr-FR','hi-IN','hu-HU','it-IT','ja-JP','nb-NO','nl-NL','pl-PL','pt-BR','pt-PT','ro-RO','ru-RU','sk-SK','sl-SI','sv-SE','tr-TR','uk-UA'];
 const LANG = (() => {
   const l = navigator.language || 'en-US';
@@ -244,7 +282,7 @@ const S = {
   place: null, route: null, nav: false, progIdx: 0, offCount: 0, lastReroute: 0, rerouting: false,
   spoken: new Set(), nextIdx: -1,
   muted: localStorage.muted === '1',
-  theme: localStorage.theme || 'auto',
+  theme: localStorage.theme || 'auto', mapType: localStorage.mapType || 'standard',
   saved: JSON.parse(localStorage.saved || '[]'),
   poiMarkers: [], activeCat: null, wake: null
 };
@@ -357,12 +395,14 @@ function valhallaKind(t) {
 
 /* ---------------- theme ---------------- */
 const mq = matchMedia('(prefers-color-scheme: dark)');
+const styleKey = () => S.mapType === 'satellite' ? 'sat' : effTheme();
+const styleFor = () => S.mapType === 'satellite' ? JSON.parse(JSON.stringify(SAT_STYLE)) : STYLE[effTheme()];
 const effTheme = () => S.theme === 'auto' ? (mq.matches ? 'dark' : 'light') : S.theme;
 function applyTheme(first) {
   const t = effTheme();
   document.documentElement.dataset.theme = t;
   document.querySelector('meta[name=theme-color]').content = t === 'dark' ? '#000000' : '#ffffff';
-  if (!first && map.__theme !== t) { map.__theme = t; map.setStyle(STYLE[t], {diff: false}); }
+  if (!first && map.__theme !== styleKey()) { map.__theme = styleKey(); map.setStyle(styleFor(), {diff: false}); }
 }
 mq.addEventListener?.('change', () => applyTheme());
 $('#themeBtn').onclick = () => {
@@ -371,15 +411,36 @@ $('#themeBtn').onclick = () => {
   toast('Appearance: ' + {auto: 'Automatic', light: 'Light', dark: 'Dark'}[S.theme]);
 };
 
+/* ---------------- map type picker ---------------- */
+function satThumb() {
+  const c = S.pos || (map ? [map.getCenter().lng, map.getCenter().lat] : [-0.1276, 51.5072]), z = 16;
+  const x = Math.floor((c[0] + 180) / 360 * 2 ** z);
+  const y = Math.floor((1 - Math.log(Math.tan(rad(c[1])) + 1 / Math.cos(rad(c[1]))) / Math.PI) / 2 * 2 ** z);
+  return `${ESRI}World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+}
+function renderPicker() {
+  document.querySelectorAll('.mpOpt').forEach(b => b.classList.toggle('on', b.dataset.type === S.mapType));
+  $('#layersBtn').classList.toggle('on', S.mapType === 'satellite');
+}
+$('#layersBtn').onclick = () => {
+  const open = $('#mapPicker').classList.toggle('hidden') === false;
+  if (open) { $('#mpSatImg').src = satThumb(); renderPicker(); }
+};
+$('#mpClose').onclick = () => $('#mapPicker').classList.add('hidden');
+document.querySelectorAll('.mpOpt').forEach(b => b.onclick = () => {
+  S.mapType = b.dataset.type; localStorage.mapType = S.mapType;
+  renderPicker(); applyTheme(); $('#mapPicker').classList.add('hidden');
+});
+
 /* ---------------- map ---------------- */
 const lastPos = JSON.parse(localStorage.lastPos || 'null');
 applyTheme(true);
 const map = new maplibregl.Map({
-  container: 'map', style: STYLE[effTheme()],
+  container: 'map', style: styleFor(),
   center: lastPos || [-0.1276, 51.5072], zoom: lastPos ? 16 : 3, pitch: lastPos ? 45 : 0,
   maxPitch: 75, attributionControl: false, dragRotate: true, pitchWithRotate: true
 });
-map.__theme = effTheme();
+map.__theme = styleKey();
 map.addControl(new maplibregl.AttributionControl({compact: true}), 'top-left');
 map.touchZoomRotate.enableRotation();
 
@@ -880,7 +941,7 @@ $('#grab').onclick = () => { if (!$('#vHome').classList.contains('hidden')) $('#
 map.on('dragstart', () => { if (!$('#vHome').classList.contains('hidden') && !$('#q').value && !S.activeCat) $('#sheet').classList.add('collapsed'); $('#q').blur(); });
 
 /* ---------------- boot ---------------- */
-renderHome(); renderMute(); updateFollowUI();
+renderHome(); renderMute(); updateFollowUI(); renderPicker();
 startGPS();
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 </script>
