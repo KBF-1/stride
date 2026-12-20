@@ -14,6 +14,7 @@
 <title>Footpath</title>
 <link rel="stylesheet" href="maplibre-gl.css">
 <script src="maplibre-gl.js"></script>
+<script src="odpt.js"></script>
 <style>
 :root{
   --bg:rgba(255,255,255,.82); --bg-solid:#fff; --fg:#111; --sub:#6e6e73; --line:rgba(60,60,67,.14);
@@ -85,6 +86,17 @@ body.navigating #heat{display:none}
 .search svg{width:18px;height:18px;color:var(--sub);flex:none}
 .search input{flex:1;min-width:0;border:0;background:none;outline:none;color:var(--fg);font:inherit;font-size:17px;-webkit-user-select:text;user-select:text}
 .search input::-webkit-search-cancel-button{display:none}
+.field{display:block;margin-top:12px}.field span{display:block;font-size:13px;color:var(--sub);margin:0 0 4px 4px}
+.field input{width:100%;height:44px;border-radius:12px;border:0;background:var(--fill);color:var(--fg);font:inherit;font-size:16px;padding:0 12px;-webkit-user-select:text;user-select:text}
+.lineHd{display:flex;align-items:center;gap:8px;margin:16px 0 6px;font-weight:700}
+.lineHd i{width:8px;height:22px;border-radius:4px;background:var(--sub);flex:none}
+.badge{display:inline-block;min-width:26px;padding:1px 5px;border-radius:7px;border:2.5px solid var(--sub);font-size:12px;font-weight:800;text-align:center;margin-right:4px;background:var(--bg-solid);color:var(--fg)}
+.dep{display:grid;grid-template-columns:58px 1fr auto;gap:2px 10px;padding:9px 2px;border-top:1px solid var(--line);font-size:15px}
+.dep .tm{font-weight:700;font-variant-numeric:tabular-nums}.dep .in{text-align:right;color:var(--sub);font-variant-numeric:tabular-nums}
+.dep .sm{grid-column:2/4;font-size:13px;color:var(--sub)}
+.dep .late{color:var(--danger);font-weight:600}.dep .ontime{color:var(--ok);font-weight:600}
+.status{border-radius:12px;padding:9px 11px;font-size:14px;background:var(--fill);margin:6px 0}
+.status.alert{background:rgba(255,159,10,.18)}
 .xbtn{width:22px;height:22px;border-radius:50%;background:var(--sub);color:var(--bg-solid);font-size:14px;font-weight:700;line-height:22px;text-align:center;flex:none}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
@@ -199,8 +211,9 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
   <label class="toggleRow"><span>🔋 Battery saver</span><input type="checkbox" class="sw" id="saverSw"></label>
   <button class="btn" id="offlineBtn" style="width:100%;margin-top:10px;height:44px;font-size:15px">⬇︎ Save this area offline</button>
   <div class="note" id="offlineNote">Saves standard-map tiles for this area. Search, routes and satellite need a connection.</div>
-  <div class="note">🚆 Train times, delays, platforms, crowding, closures and indoor station maps need a Japan transit data key (ODPT or a journey-planner API) – not connected yet.</div>
-  <button class="note" id="nativeNote" style="text-align:left">🔒 Lock Screen, Dynamic Island & vibration alerts need a native iOS app – tap for details.</button>
+  <button class="btn" id="transitBtn" style="width:100%;margin-top:10px;height:44px;font-size:15px">🚆 Japan transit data (ODPT)</button>
+  <div class="note" id="transitNote"></div>
+  <button class="note" id="nativeNote" style="text-align:left"></button>
 </div>
 
 <div id="banner" class="hidden">
@@ -284,6 +297,31 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
     <div class="btns" style="margin-top:10px"><button class="btn" id="nAR" style="height:42px;font-size:15px">📷 AR arrow view</button><button class="btn" id="nShare" style="height:42px;font-size:15px">Share ETA</button></div>
   </div>
 
+  <!-- JAPAN TRANSIT: ODPT KEY -->
+  <div id="vTransit" class="view hidden">
+    <div class="head"><div class="tx"><p class="title">Japan transit data</p><div class="subt">ODPT · Open Data for Public Transportation</div></div><button class="close" data-close>✕</button></div>
+    <div class="note">Timetables, platforms, live delays and service alerts come from ODPT using your own free developer key. Register at developer.odpt.org (approval can take a few days), then paste your consumer key here. It is stored only on this device and sent only to ODPT.</div>
+    <label class="field"><span>Consumer key (acl:consumerKey)</span><input id="odptKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <div class="toggleRow"><span>API</span><select id="odptBase" style="font:inherit;border:0;background:none;color:var(--accent);font-weight:600"><option value="standard">Standard (api.odpt.org)</option><option value="challenge">Challenge (api-challenge.odpt.org)</option></select></div>
+    <div class="btns"><button class="btn primary" id="odptSave">Test &amp; save</button><button class="btn" id="odptRemove">Remove key</button></div>
+    <div class="note" id="odptStatus"></div>
+    <div class="btns"><a class="btn" href="https://developer.odpt.org/" target="_blank" rel="noopener" style="text-decoration:none">Get a key ↗</a></div>
+  </div>
+
+  <!-- JAPAN TRANSIT: NEARBY STATIONS -->
+  <div id="vStations" class="view hidden">
+    <div class="head"><div class="tx"><p class="title">Train departures</p><div class="subt" id="stSub">ODPT · stations near you</div></div><button class="close" data-close>✕</button></div>
+    <div id="stBody"></div>
+  </div>
+
+  <!-- JAPAN TRANSIT: ONE STATION -->
+  <div id="vStation" class="view hidden">
+    <div class="head"><div class="tx"><p class="title" id="sdName"></p><div class="subt" id="sdSub"></div></div><button class="close" id="sdBack">✕</button></div>
+    <label class="toggleRow"><span>Today is a Japanese public holiday</span><input type="checkbox" class="sw" id="sdHoliday"></label>
+    <div id="sdBody"></div>
+    <div class="btns"><button class="btn primary" id="sdWalk">Walk to station</button><button class="btn" id="sdRefresh">Refresh</button></div>
+  </div>
+
   <!-- ARRIVED -->
   <div id="vArrived" class="view hidden">
     <div class="head"><div class="tx"><p class="title">You've arrived 🎉</p><div class="subt" id="aName"></div></div></div>
@@ -341,6 +379,7 @@ const CATEGORIES = [
 ];
 
 /* ---------------- state ---------------- */
+const NATIVE = window.webkit?.messageHandlers?.footpath || null;   // set only inside the Footpath iOS app
 const S = {
   pos: null, acc: null, gpsHeading: null, compass: null, lastFix: 0,
   follow: true, headingUp: false,
@@ -651,6 +690,7 @@ const isMoving = () => S.gpsHeading != null && Date.now() - S.lastFix < 4000;
 const headingNow = () => isMoving() ? S.gpsHeading : (S.compass ?? null);
 
 function startGPS() {
+  if (NATIVE) { nativePost('startLocation', {highAccuracy: !S.saver || S.nav}); return; }   // iOS app: Core Location feeds FootpathWeb.fix
   if (!('geolocation' in navigator)) { showLocHelp('none'); return; }
   if (!window.isSecureContext) { showLocHelp('insecure'); return; }
   if (watchId != null) navigator.geolocation.clearWatch(watchId);
@@ -784,6 +824,7 @@ function degrade(level, silent) {
 let compassOn = false, lastRotate = 0;
 async function enableCompass() {
   if (compassOn) return true;
+  if (NATIVE) { compassOn = true; nativePost('startHeading'); return true; }
   try {
     if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
       if (await DeviceOrientationEvent.requestPermission() !== 'granted') { toast('Compass permission denied'); return false; }
@@ -917,10 +958,10 @@ function renderList(places, emptyMsg, emoji) {
 
 /* ---------------- nearby (OpenStreetMap / Overpass) ---------------- */
 function renderChips() {
-  $('#chips').innerHTML = `<button class="chip ${S.comfort ? 'on' : ''}" id="comfortChip">🌿 Comfort</button>` +
+  $('#chips').innerHTML = `<button class="chip ${S.comfort ? 'on' : ''}" id="comfortChip">🌿 Comfort</button><button class="chip" id="depChip">🚆 Departures</button>` +
     CATEGORIES.map(c => `<button class="chip ${S.activeCat === c.id ? 'on' : ''}" data-id="${c.id}">${c.label}</button>`).join('');
   $('#chips').querySelectorAll('.chip[data-id]').forEach(b => b.onclick = () => nearby(b.dataset.id));
-  $('#comfortChip').onclick = toggleComfort;
+  $('#comfortChip').onclick = toggleComfort; $('#depChip').onclick = openDepartures;
 }
 function clearPOIs() { S.poiMarkers.forEach(m => m.remove()); S.poiMarkers = []; S.activeCat = null; renderChips(); }
 async function nearby(id) {
@@ -1361,6 +1402,141 @@ function landmarkFor(m, r) {
 function buzz(m, now) {
   const a = m.angle || 0;
   navigator.vibrate?.(m.kind === 'stop' || m.kind === 'arrive' ? [90, 60, 90, 60, 90] : a < 0 ? [100, 70, 100] : a > 0 ? [now ? 400 : 220] : [120]);
+  nativePost('haptic', {style: m.kind === 'stop' || m.kind === 'arrive' ? 'arrive' : a < 0 ? 'left' : a > 0 ? 'right' : 'straight', strong: !!now});
+}
+
+/* ---------------- native iOS bridge (only active inside the Footpath iOS app's web view) ---------------- */
+// Web → native: window.webkit.messageHandlers.footpath.postMessage({type, ...})
+// Native → web: window.FootpathWeb.fix(...), .heading(deg), .locationError(code)
+function nativePost(type, data = {}) {
+  if (!NATIVE) return;
+  try { NATIVE.postMessage(JSON.parse(JSON.stringify({type, ...data}))); } catch (e) { console.warn('native bridge', e); }
+}
+function nativeRoute(r) {
+  if (!NATIVE || !r) return;
+  nativePost('route', {
+    route: {coords: r.coords, time: r.time, dist: r.dist,
+      maneuvers: r.maneuvers.map(m => ({idx: m.idx, text: m.text || '', alert: m.alert || null, pre: m.pre || null, kind: m.kind || 'turn', angle: m.angle || 0}))},
+    destination: {name: S.place?.name || 'Destination', lon: S.place?.ll[0], lat: S.place?.ll[1]}, muted: !!S.muted
+  });
+}
+window.FootpathWeb = {
+  version: 1,
+  fix(lat, lon, acc, speed, course, t) { onPos({timestamp: t || Date.now(), coords: {latitude: lat, longitude: lon, accuracy: acc, speed: speed ?? -1, heading: course ?? -1}}); },
+  heading(deg) { onOrient({webkitCompassHeading: deg}); },
+  locationError(code) { onPosErr({code}); }
+};
+
+/* ---------------- Japan transit (ODPT) ---------------- */
+const odptCfg = () => ({key: localStorage.odptKey || '', base: localStorage.odptBase || 'standard'});
+const odptClient = () => odptCfg().key ? ODPT.create({key: odptCfg().key, base: odptCfg().base, storage: localStorage}) : null;
+const jaEn = t => !t ? '' : t.en && t.en !== t.ja ? `${esc(t.en)} <span style="color:var(--sub)">${esc(t.ja)}</span>` : esc(t.ja || t.en || '');
+const hhmm = d => d ? new Date(d).toLocaleTimeString(LANG, {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo'}) : '';   // transit screens use Japan time throughout
+const odptErr = e => e?.kind === 'auth' ? 'ODPT refused the key – check it in Options › Japan transit data.'
+  : e?.kind === 'network' ? 'Can’t reach ODPT right now (no connection?).' : e?.kind === 'rate' ? 'ODPT rate limit – try again in a minute.' : (e?.message || 'ODPT error');
+function renderTransitNote() {
+  const c = odptCfg();
+  $('#transitNote').textContent = c.key ? `ODPT key saved (${c.base === 'challenge' ? 'Challenge API' : 'standard API'}). Tap “🚆 Departures” on the home screen.`
+    : 'No ODPT key yet: train timetables, delays, platforms and service alerts are unavailable. Crowding, closures and indoor station maps are not in ODPT.';
+}
+renderTransitNote();
+$('#transitBtn').onclick = () => { $('#mapPicker').classList.add('hidden'); openTransitSetup(); };
+function openTransitSetup(msg) {
+  const c = odptCfg(); $('#odptKey').value = c.key; $('#odptBase').value = c.base;
+  $('#odptStatus').textContent = msg || (c.key ? 'A key is saved on this device.' : 'No key saved – Japan transit data is unavailable until you add one.');
+  showView('vTransit');
+}
+$('#odptSave').onclick = async () => {
+  const key = $('#odptKey').value.trim(), base = $('#odptBase').value;
+  if (!key) { $('#odptStatus').textContent = 'Paste your consumer key first.'; return; }
+  $('#odptStatus').textContent = 'Checking the key with ODPT…';
+  try {
+    const ops = await ODPT.create({key, base}).query('odpt:Operator');
+    localStorage.odptKey = key; localStorage.odptBase = base;
+    $('#odptStatus').textContent = `✓ Key works – ODPT returned ${ops.length} operators. Saved on this device.`;
+  } catch (e) {
+    if (e.kind === 'network') { localStorage.odptKey = key; localStorage.odptBase = base; $('#odptStatus').textContent = 'Saved, but not verified: ' + odptErr(e); }
+    else $('#odptStatus').textContent = '✗ Not saved. ' + odptErr(e);
+  }
+  renderTransitNote();
+};
+$('#odptRemove').onclick = () => {
+  delete localStorage.odptKey; Object.keys(localStorage).filter(k => k.startsWith('odpt:')).forEach(k => localStorage.removeItem(k));
+  $('#odptKey').value = ''; $('#odptStatus').textContent = 'Key and saved timetables removed from this device.'; renderTransitNote();
+};
+
+const T = {groups: null, group: null, timer: null};
+async function openDepartures() {
+  const c = odptClient();
+  if (!c) { openTransitSetup('Add an ODPT key to see train departures. Without it, Footpath shows no train times rather than guessing.'); return; }
+  if (!S.pos) { toast('Waiting for your GPS location…'); return; }
+  if (S.nav) { toast('End navigation to browse departures'); return; }
+  clearPOIs(); showView('vStations'); $('#stBody').innerHTML = '<div class="spinner"></div>';
+  try {
+    const list = await c.nearbyStations(S.pos[1], S.pos[0], 1000);
+    const ops = [...new Set(list.map(s => s.operator).filter(Boolean))];
+    const rws = (await Promise.all(ops.map(op => c.railways(op).then(r => r.data).catch(() => [])))).flat();
+    list.forEach(s => { s.rw = rws.find(r => r.id === s.railway) || null; s.d = hav(S.pos, [s.lon, s.lat]); });
+    const groups = new Map();
+    for (const s of list.sort((a, b) => a.d - b.d)) { const k = s.title.ja; if (!groups.has(k)) groups.set(k, []); groups.get(k).push(s); }
+    T.groups = [...groups.values()];
+    if (!T.groups.length) { $('#stBody').innerHTML = '<div class="empty">No ODPT stations within 1 km.<br>ODPT covers railways that publish open data – mostly the Tokyo area. Osaka, Kyoto and most JR lines aren’t in the standard API.</div>'; return; }
+    $('#stBody').innerHTML = '<div class="list">' + T.groups.map((g, i) => `<button class="row" data-g="${i}"><div class="ic">🚆</div>
+      <div class="tx"><div class="t">${jaEn(g[0].title)}</div><div class="s">${g.map(s => `<span class="badge" style="border-color:${s.rw?.color || 'var(--sub)'}">${esc(s.code || s.rw?.code || '?')}</span>`).join('')} ${esc(g.map(s => s.rw?.title.en || s.rw?.title.ja || ODPT.idTail(s.railway)).join(' · '))}</div></div>
+      <div class="d">${dist(g[0].d)}</div></button>`).join('') + '</div><div class="note">Stations and lines from ODPT.</div>';
+    $('#stBody').querySelectorAll('[data-g]').forEach(b => b.onclick = () => openStation(T.groups[+b.dataset.g]));
+  } catch (e) { $('#stBody').innerHTML = `<div class="empty">${esc(odptErr(e))}</div>`; }
+}
+$('#sdBack').onclick = () => { clearInterval(T.timer); T.group = null; if (T.groups) { showView('vStations'); } else closeAll(); };
+$('#sdRefresh').onclick = () => T.group && renderStation(true);
+$('#sdHoliday').onchange = () => T.group && renderStation(false);
+$('#sdWalk').onclick = () => {
+  const s = T.group?.[0]; if (!s) return; clearInterval(T.timer);
+  openPlace({name: s.title.en || s.title.ja, sub: s.title.en ? s.title.ja : '', kind: 'Station', ll: [s.lon, s.lat]}); previewRoute();
+};
+function openStation(g) {
+  T.group = g; $('#sdHoliday').checked = false;
+  $('#sdName').innerHTML = jaEn(g[0].title);
+  $('#sdSub').textContent = g.map(s => [s.code, s.rw?.title.en || s.rw?.title.ja].filter(Boolean).join(' ')).join(' · ');
+  showView('vStation'); renderStation(true);
+  clearInterval(T.timer); T.timer = setInterval(() => { if ($('#vStation').classList.contains('hidden')) clearInterval(T.timer); else renderStation(false); }, 60e3);
+}
+async function renderStation(spinner) {
+  const g = T.group, c = odptClient(); if (!g || !c) return;
+  if (spinner) $('#sdBody').innerHTML = '<div class="spinner"></div>';
+  const holiday = $('#sdHoliday').checked;
+  const infos = {};
+  await Promise.all([...new Set(g.map(s => s.operator))].map(op => c.trainInformation(op).then(x => infos[op] = x).catch(e => infos[op] = e)));
+  const parts = await Promise.all(g.map(s => c.departures(s, {holiday}).catch(e => ({error: e, station: s}))));
+  if (T.group !== g) return;
+  const jstNote = new Date().getTimezoneOffset() !== -540 ? ' Times are Japan time (JST).' : '';
+  $('#sdBody').innerHTML = parts.map(d => {
+    const s = d.station, rw = s.rw;
+    let h = `<div class="lineHd"><i style="background:${rw?.color || 'var(--sub)'}"></i>${rw ? jaEn(rw.title) : esc(ODPT.idTail(s.railway))} ${s.code ? `<span class="badge" style="border-color:${rw?.color || 'var(--sub)'}">${esc(s.code)}</span>` : ''}</div>`;
+    const info = infos[s.operator];
+    if (info instanceof Error) h += `<div class="status">Service status unavailable: ${esc(odptErr(info))}</div>`;
+    else {
+      const ti = info?.find(x => x.railway === s.railway);
+      if (ti) h += `<div class="status${ti.status ? ' alert' : ''}">${ti.status ? `<b>${jaEn(ti.status)}</b><br>` : ''}${jaEn(ti.text) || 'No text from the operator'}<br><small style="color:var(--sub)">Live service info from ${esc(ODPT.idTail(s.operator))}${ti.date ? ' · ' + hhmm(ti.date) : ''}</small></div>`;
+      else h += '<div class="status">This operator publishes no service status for this line in ODPT.</div>';
+    }
+    if (d.error) return h + `<div class="note">Timetable unavailable: ${esc(odptErr(d.error))}</div>`;
+    if (!d.directions.length) return h + `<div class="note">No ${esc(d.calendar.label)} timetable for this station in ODPT.</div>`;
+    for (const dir of d.directions) {
+      h += `<div style="font-weight:600;margin-top:10px">${jaEn(dir.title)}</div>`;
+      if (!dir.next.length) h += '<div class="note">No more departures today in the timetable.</div>';
+      for (const n of dir.next) {
+        const lv = n.live, late = lv?.delaySec != null ? (lv.delaySec >= 60 ? `<span class="late">+${Math.round(lv.delaySec / 60)} min late</span>` : '<span class="ontime">On time</span>') : '';
+        h += `<div class="dep"><div class="tm">${esc(n.time)}</div><div>${n.type ? jaEn(n.type) + ' · ' : ''}${n.destination.length ? 'to ' + n.destination.map(jaEn).join(' / ') : ''}${n.isLast ? ' <b style="color:var(--danger)">Last train</b>' : ''}</div><div class="in">${n.inMin <= 0 ? 'now' : n.inMin + ' min'}</div>
+          <div class="sm">${n.platform ? 'Platform ' + esc(n.platform) : 'Platform not in data'}${n.arrivalOnly ? ' · arrives here (terminates)' : ''}${n.cars ? ` · ${n.cars} cars` : ''}${late ? ' · ' + late + ' (live)' : ''}${lv?.from ? ` · now near ${jaEn(lv.from)}` : ''}</div></div>`;
+      }
+      if (dir.lastTrain) h += `<div class="note">Last train in this direction: ${esc(dir.lastTrain)}</div>`;
+    }
+    const tt = d.timetable;
+    h += `<div class="note">${tt.stale ? `⚠︎ Offline – saved ${esc(d.calendar.label)} timetable from ${new Date(tt.fetchedAt).toLocaleString(LANG, {timeZone: 'Asia/Tokyo'})}. Not live.` : `Scheduled times (${esc(d.calendar.label)} timetable from ODPT, fetched ${hhmm(tt.fetchedAt)}).`}
+      ${d.live.available ? `Live delays and positions from ODPT${d.live.providerDate ? ' · ' + hhmm(d.live.providerDate) : ''}.` : d.live.error ? `Live train data unavailable: ${esc(odptErr(d.live.error))}` : 'This operator publishes no live train positions in ODPT, so delays can’t be shown.'}${jstNote}</div>`;
+    return h;
+  }).join('');
 }
 
 /* ---------------- trip history (on this device only) ---------------- */
@@ -1402,6 +1578,7 @@ async function handleVoice(said) {
     if (!S.nav) return speak('You are not navigating right now.');
     return speak(`${$('#nDist').textContent} ${$('#nDistU').textContent} to go. You should arrive at ${$('#nArr').textContent}.`);
   }
+  if (/next train|departures|train times|時刻表|発車/.test(t)) return openDepartures();
   if (/(stop|end|cancel) (the )?(navigation|route|directions)/.test(t)) return S.nav ? endNav(false) : null;
   if (/^(unmute|voice on|sound on)/.test(t)) { if (S.muted) $('#muteBtn').onclick(); return; }
   if (/^(mute|be quiet|voice off|sound off)/.test(t)) { if (!S.muted) $('#muteBtn').onclick(); return; }
@@ -1448,7 +1625,7 @@ function renderMute() {
     : '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M4 9v6h4l5 5V4L8 9z"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
 }
 $('#muteBtn').onclick = () => {
-  S.muted = !S.muted; localStorage.muted = S.muted ? '1' : '0'; renderMute();
+  S.muted = !S.muted; localStorage.muted = S.muted ? '1' : '0'; renderMute(); nativePost('mute', {muted: S.muted});
   if (S.muted) speechSynthesis?.cancel(); else speak('Voice guidance on');
 };
 
@@ -1470,6 +1647,7 @@ $('#rStart').onclick = () => {
   S.wrongWay = 0; A.camBrgTo = null; A.camBrg = null; S.navStart = Date.now();
   if (!S.resumed) S.tripStart = S.pos ? S.pos.slice() : null; S.resumed = false;
   try { localStorage.lastTrip = JSON.stringify({place: S.place, route: r, stops: S.stops, start: S.tripStart, t: Date.now()}); } catch {}
+  nativeRoute(r);
   navUpdate(); navCamera(700);
 };
 $('#nEnd').onclick = () => { delete localStorage.lastTrip; endNav(false); };
@@ -1497,7 +1675,7 @@ function endNav(arrived) {
   S.nav = false; S.rerouting = false; A.camBrgTo = A.camBrg = null;
   document.body.classList.remove('navigating');
   $('#banner').classList.add('hidden'); $('#muteBtn').classList.add('hidden'); $('#warn').classList.add('hidden'); updateFollowUI();
-  S.wake?.release?.(); S.wake = null;
+  S.wake?.release?.(); S.wake = null; nativePost('navEnd', {arrived: !!arrived});
   recordTrip(arrived); S.navStart = null; S.stops = []; $('#arClose').onclick();
   if (arrived) delete localStorage.lastTrip;
   if (arrived) { $('#aName').textContent = S.place?.name || ''; showView('vArrived'); setRoute(null); }
@@ -1516,7 +1694,7 @@ async function reroute() {
   try {
     const r = await planRoute(S.pos, S.place.ll);
     if (!S.nav) return;
-    setRoute(r); S.progIdx = 0; S.offCount = 0; S.spoken = new Set(); S.nextIdx = -1;
+    setRoute(r); S.progIdx = 0; S.offCount = 0; S.spoken = new Set(); S.nextIdx = -1; nativeRoute(r);
     navUpdate();
   } catch { toast('Rerouting failed – still trying'); }
   finally { S.rerouting = false; }
@@ -1637,7 +1815,10 @@ $('#offlineBtn').onclick = async () => {
   await Promise.all([1, 2, 3, 4, 5, 6].map(worker));
   $('#offlineNote').textContent = fail ? `Saved ${done} of ${urls.length} map tiles (${fail} failed – try again online).` : `Saved ${done} map tiles. This area's standard map now works offline.`;
 };
-$('#nativeNote').onclick = () => toast('iPhone web apps can’t show Live Activities or the Dynamic Island, can’t vibrate (Safari ignores vibration), and stop running when the screen locks. These need a native iOS app built with Xcode (ActivityKit, Core Location background mode).', 9000);
+$('#nativeNote').textContent = NATIVE ? '📱 Footpath iOS app: Live Activity, Dynamic Island, Apple Watch, haptics and lock-screen turn alerts are on.'
+  : '🔒 Live Activities, Dynamic Island, Apple Watch, haptics and lock-screen alerts need the Footpath iOS app – tap for details.';
+$('#nativeNote').onclick = () => toast(NATIVE ? 'Location comes from iOS Core Location. When the screen is locked the app keeps guiding you with notifications, voice and the Live Activity; rerouting waits until you open the app.'
+  : 'Safari web apps can’t show Live Activities or the Dynamic Island, can’t vibrate, and stop when the screen locks. The native Footpath app (ios/ folder of the project) adds these – it has to be built with Xcode on a Mac.', 9000);
 
 // nearest station exit for the selected place (OpenStreetMap: numbered subway / station entrances)
 async function nearestExit(place) {

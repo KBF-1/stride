@@ -1,0 +1,53 @@
+# Checks the native app on GitHub's macOS machines: unit tests for the navigation logic, then builds
+# the iPhone app (with the Live Activity widget and the embedded Apple Watch app) for the simulator.
+# No signing, no device: this proves the code compiles and the logic tests pass – not that it runs on a phone.
+name: Native app
+
+on:
+  push:
+    paths: ['ios/**', 'odpt.js', 'tests/**', '.github/workflows/ios.yml']
+  workflow_dispatch:
+
+jobs:
+  web-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: ODPT client unit tests
+        run: node --test tests/odpt.test.js
+
+  ios:
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain
+        run: xcodebuild -version && swift --version
+      - name: FootpathKit unit tests
+        working-directory: ios/FootpathKit
+        run: swift test
+      - name: Generate Xcode project
+        working-directory: ios
+        run: brew install xcodegen && xcodegen generate
+      - name: Build iPhone app + Live Activity widget + Watch app (simulator, unsigned)
+        working-directory: ios
+        run: |
+          if xcodebuild -project Footpath.xcodeproj -scheme Footpath \
+               -destination 'generic/platform=iOS Simulator' -derivedDataPath build \
+               CODE_SIGNING_ALLOWED=NO build > build.log 2>&1; then
+            grep -E "warning: .*\.swift" build.log | sort -u | head -40 || true
+            tail -n 5 build.log
+          else
+            grep -E "error:|\*\* BUILD" build.log | sort -u | head -80
+            tail -n 40 build.log
+            exit 1
+          fi
+      - name: Check the products
+        working-directory: ios
+        run: |
+          app=build/Build/Products/Debug-iphonesimulator/Footpath.app
+          ls "$app/PlugIns" "$app/Watch"
+          /usr/libexec/PlistBuddy -c 'Print :UIBackgroundModes' -c 'Print :NSSupportsLiveActivities' "$app/Info.plist"
