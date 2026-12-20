@@ -205,6 +205,14 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
   <div style="min-width:0;flex:1"><div id="bDist"></div><div id="bText"></div></div>
 </div>
 
+<div id="ar" class="hidden" style="position:fixed;inset:0;z-index:50;background:#000">
+  <video id="arVid" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video>
+  <svg id="arArrow" viewBox="0 0 100 100" style="position:absolute;left:50%;top:42%;width:42vmin;height:42vmin;margin:-21vmin 0 0 -21vmin;filter:drop-shadow(0 4px 10px #0008);transition:transform .15s linear"><path d="M50 6 86 70 50 54 14 70z" fill="#0a84ff" stroke="#fff" stroke-width="5" stroke-linejoin="round"/></svg>
+  <div style="position:absolute;left:12px;right:12px;bottom:calc(24px + env(safe-area-inset-bottom));background:#000a;color:#fff;border-radius:16px;padding:14px 16px;font:600 17px -apple-system,system-ui">
+    <div id="arDist" style="font-size:28px"></div><div id="arText"></div>
+    <div id="arNote" style="font-weight:400;font-size:13px;opacity:.8;margin-top:6px">Arrow = compass direction to the next turn point. It is not anchored to the street, so hold the phone upright and check the map near turns.</div>
+    <button class="btn primary" id="arClose" style="width:100%;margin-top:10px">Back to map</button></div>
+</div>
 <section id="sheet" class="glass">
   <div class="grabzone" id="grab"><div class="grab"></div></div>
 
@@ -214,6 +222,7 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
       <input id="q" type="search" placeholder="Where do you want to walk?" autocomplete="off" autocorrect="off" enterkeyhint="search">
       <button id="qClear" class="xbtn hidden" aria-label="Clear">×</button>
+      <button id="micBtn" class="hidden" aria-label="Voice assistant" style="background:none;border:0;font-size:19px;padding:0 2px;flex:none">🎙</button>
     </div>
     <div class="collapsible">
       <div class="chips" id="chips"></div>
@@ -233,6 +242,7 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
         <span id="pGoTxt">Walk</span></button>
       <button class="btn" id="pSave"></button>
     </div>
+    <div class="btns"><button class="btn" id="pStop">➕ Add as stop</button></div>
     <div class="btns"><a class="btn" id="pStreet" target="_blank" rel="noopener" style="text-decoration:none">👁 Street View</a></div>
     <div class="note" id="pExit"></div>
   </div>
@@ -247,6 +257,8 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
       </div>
       <button class="close" data-close>✕</button>
     </div>
+    <div id="rStops"></div>
+    <div id="rAlts"></div>
     <label class="toggleRow"><span>🌳 Prefer shaded route</span><input type="checkbox" class="sw" id="rShadeSw"></label>
     <div class="note" id="rShade"></div>
     <div class="note hot hidden" id="rHeat"></div>
@@ -265,6 +277,7 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
       <div class="st"><div class="v" id="nDist"></div><div class="k" id="nDistU"></div></div>
       <button class="endbtn" id="nEnd">End</button>
     </div>
+    <button class="btn" id="nAR" style="width:100%;height:42px;font-size:15px;margin-top:10px">📷 AR arrow view</button>
   </div>
 
   <!-- ARRIVED -->
@@ -331,7 +344,8 @@ const S = {
   spoken: new Set(), nextIdx: -1,
   muted: localStorage.muted === '1',
   theme: localStorage.theme || 'auto', mode3d: localStorage.mode3d !== '0', comfort: localStorage.comfort === '1', saver: localStorage.saver === '1', preferShade: localStorage.preferShade === '1', speed: null, raw: null, wx: null, has3d: true, mapType: localStorage.mapType || 'standard',
-  saved: JSON.parse(localStorage.saved || '[]'),
+  saved: JSON.parse(localStorage.saved || '[]'), stops: [], alts: null,
+  history: JSON.parse(localStorage.history || '[]'),
   poiMarkers: [], activeCat: null, wake: null
 };
 const $ = s => document.querySelector(s);
@@ -948,7 +962,8 @@ function comfortLegend() {
 }
 function renderHome() {
   S.lastList = null; renderChips();
-  const lg = comfortLegend();
+  const lg = comfortLegend() + historyHTML();
+  setTimeout(bindHistory);
   if (!S.saved.length) {
     $('#homeBody').innerHTML = lg + `<h3>Saved</h3><div class="empty">Places you save appear here.<br>Search, or long-press the map to drop a pin.</div>`;
     return;
@@ -994,7 +1009,9 @@ function closeAll() {
 /* ---------------- routing ---------------- */
 async function routeValhalla(from, to, alts = 0, heading = null) {
   const req = {
-    locations: [heading != null ? {lat: from[1], lon: from[0], heading: Math.round(heading), heading_tolerance: 60} : {lat: from[1], lon: from[0]}, {lat: to[1], lon: to[0]}],
+    locations: [heading != null ? {lat: from[1], lon: from[0], heading: Math.round(heading), heading_tolerance: 60} : {lat: from[1], lon: from[0]},
+      ...S.stops.map(st => ({lat: st.ll[1], lon: st.ll[0], type: 'break'})), {lat: to[1], lon: to[0]}],
+    elevation_interval: 30,
     costing: 'pedestrian',
     costing_options: {pedestrian: {
       walkway_factor: 0.8,      // prefer footpaths
@@ -1005,31 +1022,41 @@ async function routeValhalla(from, to, alts = 0, heading = null) {
     }},
     directions_options: {units: IMPERIAL ? 'miles' : 'kilometers', language: LANG}
   };
-  if (alts) req.alternates = alts;
+  if (alts && !S.stops.length) req.alternates = alts;   // Valhalla gives alternatives only for A→B
   const r = await fetch(`${VALHALLA}?json=${encodeURIComponent(JSON.stringify(req))}`, {signal: AbortSignal.timeout?.(15000)});
   const j = await r.json();
   if (!r.ok || !j.trip) throw new Error(j.error || 'Valhalla ' + r.status);
   return [j.trip, ...(j.alternates || []).map(a => a.trip)].map(parseValhallaTrip);
 }
 function parseValhallaTrip(trip) {
-  const leg = trip.legs[0], k = IMPERIAL ? 1609.344 : 1000;
-  return {
-    coords: decodePolyline(leg.shape),
-    time: trip.summary.time, src: 'Valhalla',
-    maneuvers: leg.maneuvers.map(m => ({
-      idx: m.begin_shape_index, text: m.instruction,
-      alert: m.verbal_transition_alert_instruction, pre: m.verbal_pre_transition_instruction,
-      post: m.verbal_post_transition_instruction, len: m.length * k, ...valhallaKind(m.type)
-    }))
-  };
+  const k = IMPERIAL ? 1609.344 : 1000, coords = [], maneuvers = [];
+  let climb = null, descent = 0;
+  trip.legs.forEach((leg, li) => {
+    const off = Math.max(0, coords.length - (coords.length ? 1 : 0)), cs = decodePolyline(leg.shape);
+    coords.push(...(coords.length ? cs.slice(1) : cs));
+    const last = li === trip.legs.length - 1;
+    leg.maneuvers.forEach((m, mi) => {
+      if (li > 0 && mi === 0) return;                       // the next leg's "depart" repeats the stop
+      const mm = {idx: m.begin_shape_index + off, text: m.instruction,
+        alert: m.verbal_transition_alert_instruction, pre: m.verbal_pre_transition_instruction,
+        post: m.verbal_post_transition_instruction, len: m.length * k, ...valhallaKind(m.type)};
+      if (!last && mi === leg.maneuvers.length - 1) { const n = S.stops[li]?.name || 'your stop'; Object.assign(mm, {kind: 'stop', text: `Stop ${li + 1}: ${n}`, pre: `You have reached your stop, ${n}. Continue to the next one.`, alert: `Your stop ${n}`}); }
+      maneuvers.push(mm);
+    });
+    // elevation samples every 30 m (Valhalla's elevation model)
+    // count only rises/falls of 2 m or more so elevation-model noise on flat streets isn't reported as climbing
+    if (Array.isArray(leg.elevation) && leg.elevation.length) { climb = climb || 0; let ref = leg.elevation[0]; for (const e of leg.elevation) { if (e - ref >= 2) { climb += e - ref; ref = e; } else if (ref - e >= 2) { descent += ref - e; ref = e; } } }
+  });
+  return {coords, maneuvers, time: trip.summary.time, src: 'Valhalla', climb, descent};
 }
 async function routeOSRM(from, to) {
-  const r = await fetch(`${OSRM_FOOT}${from[0]},${from[1]};${to[0]},${to[1]}?overview=false&steps=true&geometries=geojson`);
+  const pts = [from, ...S.stops.map(st => st.ll), to].map(c => c[0] + ',' + c[1]).join(';');
+  const r = await fetch(`${OSRM_FOOT}${pts}?overview=false&steps=true&geometries=geojson`);
   const j = await r.json();
   if (j.code !== 'Ok') throw new Error(j.message || 'OSRM failed');
   const coords = [], maneuvers = [], rt = j.routes[0];
   const ang = {'slight right': 40, right: 90, 'sharp right': 135, 'sharp left': -135, left: -90, 'slight left': -40, straight: 0};
-  for (const s of rt.legs[0].steps) {
+  for (const s of rt.legs.flatMap(l => l.steps)) {
     const g = s.geometry.coordinates, idx = Math.max(0, coords.length - 1);
     coords.push(...(coords.length ? g.slice(1) : g));
     const m = s.maneuver, mod = m.modifier || 'straight', on = s.name ? ` onto ${s.name}` : '';
@@ -1057,8 +1084,9 @@ async function getRoutes(from, to, alts = 0) {
 }
 const pct = x => Math.round(x * 100) + '%';
 // fastest route, or with "prefer shade" the alternative with the most mapped trees / cover (at most 30% longer)
-async function planRoute(from, to) {
-  const rs = await getRoutes(from, to, S.preferShade ? 2 : 0), fastest = rs[0];
+async function planRoute(from, to, compare = false) {
+  const rs = await getRoutes(from, to, S.preferShade || compare ? 2 : 0), fastest = rs[0];
+  S.alts = rs;
   if (S.comfort || S.preferShade) {
     let w = 180, s = 90, e = -180, n = -90;
     for (const r of rs) for (const c of r.coords) { w = Math.min(w, c[0]); e = Math.max(e, c[0]); s = Math.min(s, c[1]); n = Math.max(n, c[1]); }
@@ -1104,8 +1132,21 @@ async function previewRoute() {
   const dest = S.place;
   $('#pGoTxt').textContent = 'Finding walking route…';
   try {
-    const r = await planRoute(S.pos, dest.ll);
+    const r = await planRoute(S.pos, dest.ll, true);
     if (S.place !== dest) return;
+    showRoute(r);
+    renderAlts(); renderStops();
+    showView('vRoute');
+    const b = new maplibregl.LngLatBounds(r.coords[0], r.coords[0]); r.coords.forEach(c => b.extend(c));
+    map.easeTo({pitch: 0, bearing: 0, duration: 250});
+    map.once('moveend', () => map.fitBounds(b, {padding: mapPadding(), maxZoom: 17.5, duration: 700}));
+  } catch (e) {
+    console.error(e); toast('Couldn’t find a walking route. Try again.');
+  } finally { $('#pGoTxt').textContent = 'Walk'; }
+}
+function showRoute(r) {
+  const dest = S.place;
+  {
     renderRouteComfort(r);
     setRoute(r);
     $('#rTime').innerHTML = fmtDur(r.time).replace(/ (min)$/, '<small>min</small>');
@@ -1115,14 +1156,36 @@ async function previewRoute() {
       <div class="tx"><div class="t" style="white-space:normal;font-weight:500">${esc(m.text)}</div></div>
       ${m.len ? `<div class="d">${dist(m.len)}</div>` : ''}</div>`).join('');
     $('#rSteps').classList.add('hidden'); $('#rStepsBtn').textContent = `Show steps (${r.maneuvers.length})`;
-    showView('vRoute');
-    const b = new maplibregl.LngLatBounds(r.coords[0], r.coords[0]); r.coords.forEach(c => b.extend(c));
-    map.easeTo({pitch: 0, bearing: 0, duration: 250});
-    map.once('moveend', () => map.fitBounds(b, {padding: mapPadding(), maxZoom: 17.5, duration: 700}));
-  } catch (e) {
-    console.error(e); toast('Couldn’t find a walking route. Try again.');
-  } finally { $('#pGoTxt').textContent = 'Walk'; }
+  }
 }
+// walking difficulty: Valhalla elevation (30 m samples) + mapped steps; labels are rules of thumb, not medical advice
+function difficulty(r) {
+  const stairs = r.maneuvers.filter(m => m.kind === 'stairs').length;
+  if (r.climb == null) return {stairs, label: stairs ? `${stairs}× stairs` : '', lvl: ''};
+  const grade = r.climb / Math.max(r.dist, 1) * 100;
+  const lvl = grade < 1.5 && stairs <= 1 ? 'Easy' : grade < 4 && stairs <= 4 ? 'Moderate' : 'Hard';
+  return {stairs, lvl, label: `↑${Math.round(r.climb)} m ↓${Math.round(r.descent)} m${stairs ? ` · ${stairs}× stairs` : ' · no mapped stairs'}`};
+}
+function renderAlts() {
+  const rs = S.alts || [];
+  if (rs.length < 2) { const d = S.route ? difficulty(S.route) : null; $('#rAlts').innerHTML = d?.label ? `<div class="note">${d.lvl ? `<b>${d.lvl}</b> · ` : ''}${d.label}${S.stops.length ? '' : ' · no alternative walking route found'}</div>` : ''; return; }
+  $('#rAlts').innerHTML = '<h3 style="margin:10px 0 6px">Compare routes</h3><div class="list">' + rs.map((r, i) => {
+    const d = difficulty(r);
+    return `<button class="row${r === S.route ? ' sel' : ''}" data-a="${i}" style="${r === S.route ? 'outline:2px solid var(--accent);outline-offset:-2px' : ''}"><div class="ic">${i === 0 ? '⚡️' : i + 1}</div>
+      <div class="tx"><div class="t">${fmtDur(r.time)} · ${dist(r.dist)}${d.lvl ? ' · ' + d.lvl : ''}</div><div class="s">${d.label || 'No elevation data'}${r.shade != null ? ` · ${pct(r.shade)} shade` : ''}</div></div></button>`;
+  }).join('') + '</div><div class="note">Climb from Valhalla’s elevation model, stairs from OpenStreetMap.</div>';
+  $('#rAlts').querySelectorAll('[data-a]').forEach(b => b.onclick = () => { showRoute(rs[+b.dataset.a]); renderAlts(); });
+}
+function renderStops() {
+  $('#rStops').innerHTML = S.stops.length ? `<div class="note">Via ${S.stops.map((st, i) => `${i + 1}. ${esc(st.name)}`).join(' → ')} <button class="btn" id="rClearStops" style="height:30px;font-size:13px;margin-top:6px;width:100%">Remove stops</button></div>` : '';
+  const b = $('#rClearStops'); if (b) b.onclick = () => { S.stops = []; previewRoute(); };
+}
+$('#pStop').onclick = () => {
+  const p = S.place; if (!p) return;
+  if (S.stops.length >= 5) { toast('Up to 5 stops'); return; }
+  S.stops.push({name: p.name, ll: p.ll}); toast(`Stop ${S.stops.length} added – now choose where you’re finishing`, 3500);
+  closeAll(); $('#q').value = ''; $('#q').focus();
+};
 $('#pGo').onclick = previewRoute;
 $('#rStepsBtn').onclick = () => {
   const h = $('#rSteps').classList.toggle('hidden');
@@ -1271,6 +1334,96 @@ async function loadWeather() {
 setInterval(loadWeather, 10 * 60e3 + 1000);
 $('#heat').onclick = () => toast('Based on the current “feels like” temperature (Open-Meteo) and US National Weather Service heat-index bands. Not an official alert.', 6000);
 
+/* ---------------- landmarks (named OpenStreetMap places in the loaded map tiles) ---------------- */
+function landmarkFor(m, r) {
+  if (!m || m.kind === 'arrive' || m.lm !== undefined) return m?.lm || null;
+  const pt = r.coords[m.idx]; if (!pt || (S.pos && hav(S.pos, pt) > 400)) return null;   // look up once its tiles are loaded
+  let best = null, bd = 30;
+  try {
+    for (const f of map.querySourceFeatures('openmaptiles', {sourceLayer: 'poi'})) {
+      const n = f.properties.name; if (!n || f.geometry.type !== 'Point') continue;
+      const d = hav(pt, f.geometry.coordinates); if (d < bd) { bd = d; best = n; }
+    }
+  } catch {}
+  m.lm = best; return best;
+}
+// haptics: left = two short, right = one long, stops/arrival = three (Android; iPhone Safari ignores vibration)
+function buzz(m, now) {
+  const a = m.angle || 0;
+  navigator.vibrate?.(m.kind === 'stop' || m.kind === 'arrive' ? [90, 60, 90, 60, 90] : a < 0 ? [100, 70, 100] : a > 0 ? [now ? 400 : 220] : [120]);
+}
+
+/* ---------------- trip history (on this device only) ---------------- */
+function recordTrip(arrived) {
+  if (!S.place || !S.navStart) return;
+  const mins = (Date.now() - S.navStart) / 60e3; if (!arrived && mins < 1) return;
+  S.history.unshift({name: S.place.name, sub: S.place.sub || '', ll: S.place.ll, t: Date.now(), mins: Math.round(mins), dist: Math.round(S.route?.dist || 0), arrived});
+  S.history = S.history.slice(0, 30); localStorage.history = JSON.stringify(S.history);
+}
+function historyHTML() {
+  if (!S.history.length) return '';
+  return '<h3>Recent walks</h3><div class="list">' + S.history.slice(0, 5).map((h, i) =>
+    `<button class="row" data-h="${i}"><div class="ic" style="background:#8e8e93">${h.arrived ? '✓' : '↺'}</div><div class="tx"><div class="t">${esc(h.name)}</div>
+      <div class="s">${new Date(h.t).toLocaleDateString(LANG, {month: 'short', day: 'numeric'})} · ${h.mins} min walked${h.arrived ? '' : ' · ended early'}</div></div><div class="d">${h.dist ? dist(h.dist) : ''}</div></button>`).join('') +
+    '</div><button class="btn" id="hClear" style="width:100%;height:36px;font-size:14px;margin-top:8px">Clear walk history</button>';
+}
+function bindHistory() {
+  $('#homeBody').querySelectorAll('[data-h]').forEach(b => b.onclick = () => openPlace(S.history[+b.dataset.h]));
+  const c = $('#hClear'); if (c) c.onclick = () => { S.history = []; delete localStorage.history; renderHome(); };
+}
+
+/* ---------------- voice assistant (speech recognition + simple commands; not an AI chatbot) ---------------- */
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) $('#micBtn').classList.remove('hidden');
+$('#micBtn').onclick = () => {
+  const rec = new SR(); rec.lang = LANG; rec.interimResults = false; rec.maxAlternatives = 1;
+  $('#micBtn').textContent = '●'; toast('Listening… e.g. “take me to Tokyo Station”, “nearest toilet”, “how far”', 4000);
+  rec.onresult = e => handleVoice(e.results[0][0].transcript);
+  rec.onerror = e => toast(e.error === 'not-allowed' ? 'Microphone or Speech Recognition is turned off for Safari in Settings' : 'Didn’t catch that – try again');
+  rec.onend = () => { $('#micBtn').textContent = '🎙'; };
+  try { rec.start(); } catch { toast('Voice input isn’t available right now'); }
+};
+async function handleVoice(said) {
+  const t = said.toLowerCase().trim(); toast(`“${said}”`);
+  const cat = [['water', /water|fountain|drink/], ['toilets', /toilet|restroom|bathroom|トイレ/], ['cafe', /caf|coffee|カフェ/], ['food', /food|restaurant|eat|lunch|dinner/],
+    ['pharmacy', /pharmac|drugstore|薬/], ['atm', /\batm\b|cash/], ['park', /park|公園/], ['transit', /station|train|subway|metro|駅/], ['grocery', /grocer|supermarket|convenience|コンビニ/], ['rest', /rest|sit|indoor|library|mall/]]
+    .find(([, re]) => re.test(t));
+  if (/how (far|long)|when .*arriv|\beta\b|time left/.test(t)) {
+    if (!S.nav) return speak('You are not navigating right now.');
+    return speak(`${$('#nDist').textContent} ${$('#nDistU').textContent} to go. You should arrive at ${$('#nArr').textContent}.`);
+  }
+  if (/(stop|end|cancel) (the )?(navigation|route|directions)/.test(t)) return S.nav ? endNav(false) : null;
+  if (/^(unmute|voice on|sound on)/.test(t)) { if (S.muted) $('#muteBtn').onclick(); return; }
+  if (/^(mute|be quiet|voice off|sound off)/.test(t)) { if (!S.muted) $('#muteBtn').onclick(); return; }
+  if (/(save|bookmark) (this|place)/.test(t) && S.place) { if (!isSaved(S.place)) $('#pSave').onclick(); return speak('Saved'); }
+  if (/(what|which).*(next|turn)|repeat/.test(t) && S.nav) return speak($('#bDist').textContent + ', ' + $('#bText').textContent);
+  if (cat && /nearest|closest|near me|nearby|find|where|need|is there/.test(t)) { if (S.nav) endNav(false); return nearby(cat[0]); }
+  const m = t.match(/^(?:please )?(?:take me|navigate|walk me|walk|go|directions|get me|show me the way)(?: to| towards)? (.+)$/);
+  const q = (m ? m[1] : said).replace(/[.?!]$/, '');
+  $('#q').value = q; $('#qClear').classList.remove('hidden'); $('#sheet').classList.remove('collapsed');
+  S.lastList = null; await runSearch(q);
+  const first = S.lastList?.[0]?.[0];
+  if (m && first) { openPlace(first); previewRoute(); speak(`Finding a walking route to ${first.name}`); }
+}
+
+/* ---------------- AR arrow view (camera + compass; Safari has no world-tracking AR) ---------------- */
+let arStream = null, arTimer = null;
+$('#nAR').onclick = async () => {
+  try { arStream = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'environment'}, audio: false}); }
+  catch { toast('Camera not available – allow Camera for this site in Settings › Safari', 4500); return; }
+  enableCompass();
+  $('#arVid').srcObject = arStream; $('#ar').classList.remove('hidden');
+  arTimer = setInterval(() => {
+    const ok = S.compass != null && S.arTarget && S.pos;
+    $('#arArrow').style.display = ok ? '' : 'none';
+    if (ok) $('#arArrow').style.transform = `rotate(${bearing(S.pos, S.arTarget) - S.compass}deg)`;
+    [$('#arDist').textContent, $('#arText').textContent] = S.arText || ['', 'Waiting for route…'];
+    if (S.compass == null) $('#arText').textContent = 'Compass unavailable – allow Motion & Orientation access';
+    if (!S.nav) $('#arClose').onclick();
+  }, 100);
+};
+$('#arClose').onclick = () => { clearInterval(arTimer); arStream?.getTracks().forEach(t => t.stop()); arStream = null; $('#ar').classList.add('hidden'); };
+
 /* ---------------- voice ---------------- */
 function speak(text, interrupt = true) {
   if (S.muted || !text || !('speechSynthesis' in window)) return;
@@ -1303,7 +1456,7 @@ $('#rStart').onclick = () => {
   document.body.classList.add('navigating');
   $('#banner').classList.remove('hidden'); $('#muteBtn').classList.remove('hidden'); renderMute();
   clearPOIs(); showView('vNav'); updateFollowUI();
-  S.wrongWay = 0; A.camBrgTo = null; A.camBrg = null;
+  S.wrongWay = 0; A.camBrgTo = null; A.camBrg = null; S.navStart = Date.now();
   navUpdate(); navCamera(700);
 };
 $('#nEnd').onclick = () => endNav(false);
@@ -1314,6 +1467,7 @@ function endNav(arrived) {
   document.body.classList.remove('navigating');
   $('#banner').classList.add('hidden'); $('#muteBtn').classList.add('hidden'); $('#warn').classList.add('hidden'); updateFollowUI();
   S.wake?.release?.(); S.wake = null;
+  recordTrip(arrived); S.navStart = null; S.stops = []; $('#arClose').onclick();
   if (arrived) { $('#aName').textContent = S.place?.name || ''; showView('vArrived'); setRoute(null); }
   else { speechSynthesis?.cancel(); closeAll(); }
   map.easeTo({pitch: PITCH(false), bearing: 0, zoom: 17, center: S.pos || map.getCenter(), duration: 800, padding: mapPadding()});
@@ -1366,17 +1520,23 @@ function navUpdate() {
     if (S.nextIdx >= 0 && prev?.post && toTurn > 120) speak(prev.post, false);
     S.nextIdx = ni;
   }
-  if (toTurn <= 75 && toTurn > 30 && !S.spoken.has('a' + ni) && m.kind !== 'arrive') {
-    S.spoken.add('a' + ni); speak(`In ${spokenDist(toTurn)}, ${m.alert || m.text}`); navigator.vibrate?.([120, 80, 120]);
+  // smart timing: warn ~45 s ahead and prompt ~12 s ahead at my real walking speed; skip early warnings for slight bends
+  const v = isMoving() && S.speed > 0.4 && S.speed < 3 ? S.speed : 1.35;
+  const alertAt = Math.min(110, Math.max(70, v * 45)), promptAt = Math.min(30, Math.max(18, v * 12));   // never tighter than the old 75 m / 18 m
+  const slight = m.kind === 'turn' && Math.abs(m.angle || 0) <= 30, lm = landmarkFor(m, r);
+  S.arTarget = r.coords[m.idx]; S.arText = [dist(toTurn), m.text];
+  if (toTurn <= alertAt && toTurn > promptAt + 10 && !slight && !S.spoken.has('a' + ni) && m.kind !== 'arrive') {
+    S.spoken.add('a' + ni); speak(`In ${spokenDist(toTurn)}, ${m.alert || m.text}${lm ? `, near ${lm}` : ''}`); buzz(m, false);
   }
-  if (toTurn <= 18 && !S.spoken.has('p' + ni)) {
-    S.spoken.add('p' + ni); S.spoken.add('a' + ni); speak(m.pre || m.text); navigator.vibrate?.([250]);
+  if (toTurn <= promptAt && !S.spoken.has('p' + ni)) {
+    S.spoken.add('p' + ni); S.spoken.add('a' + ni); speak((m.pre || m.text) + (lm && m.kind === 'turn' ? `, at ${lm}` : '')); buzz(m, true);
+    if (m.kind === 'stop' && S.stops.length) S.stops.shift();   // reached a stop: later reroutes go on to the next one
   }
 
   // banner
   $('#bIcon').innerHTML = iconFor(m);
   $('#bDist').textContent = dist(toTurn);
-  $('#bText').textContent = m.text;
+  $('#bText').textContent = m.text + (lm ? ` · near ${lm}` : '');
   $('#banner').style.background = onRoute ? '#0b6b3a' : '#a15c00';
   const w = $('#warn');
   if (!onRoute) {
