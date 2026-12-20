@@ -1,6 +1,6 @@
 // App-shell cache. Map tiles, search and routing always go to the network.
-const CACHE = 'stride-v4';
-const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'maplibre-gl.js', 'maplibre-gl.css', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
+const CACHE = 'stride-v5';
+const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'maplibre-gl.js', 'maplibre-gl.css', 'icon-180.png', 'icon-192.png', 'icon-512.png', 'icon-1024.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL))); self.skipWaiting(); });
 self.addEventListener('activate', e => {
   e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))));
