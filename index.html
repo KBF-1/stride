@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="maplibre-gl.css">
 <script src="maplibre-gl.js"></script>
 <script src="odpt.js"></script>
+<script src="trains.js"></script>
 <style>
 :root{
   --bg:rgba(255,255,255,.82); --bg-solid:#fff; --fg:#111; --sub:#6e6e73; --line:rgba(60,60,67,.14);
@@ -96,6 +97,11 @@ body.navigating #heat{display:none}
 .dep .sm{grid-column:2/4;font-size:13px;color:var(--sub)}
 .dep .late{color:var(--danger);font-weight:600}.dep .ontime{color:var(--ok);font-weight:600}
 .status{border-radius:12px;padding:9px 11px;font-size:14px;background:var(--fill);margin:6px 0}
+.tj{display:block;width:100%;text-align:left;border:0;border-top:1px solid var(--line);background:none;color:inherit;font:inherit;padding:11px 2px}
+.tj .tt{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}.tj .sm{font-size:13px;color:var(--sub);margin-top:3px}
+.tj .chain{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:13px;color:var(--sub)}
+.seg{display:grid;grid-template-columns:26px 1fr;gap:2px 10px;padding:9px 2px;border-top:1px solid var(--line);font-size:15px}
+.seg .ic{text-align:center}.seg .sm{grid-column:2;font-size:13px;color:var(--sub)}
 .status.alert{background:rgba(255,159,10,.18)}
 .xbtn{width:22px;height:22px;border-radius:50%;background:var(--sub);color:var(--bg-solid);font-size:14px;font-weight:700;line-height:22px;text-align:center;flex:none}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
@@ -213,6 +219,8 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
   <div class="note" id="offlineNote">Saves standard-map tiles for this area. Search, routes and satellite need a connection.</div>
   <button class="btn" id="transitBtn" style="width:100%;margin-top:10px;height:44px;font-size:15px">🚆 Japan transit data (ODPT)</button>
   <div class="note" id="transitNote"></div>
+  <button class="btn" id="trainKeyBtn" style="width:100%;margin-top:10px;height:44px;font-size:15px">🚆 Train journeys (Google Routes API)</button>
+  <div class="note" id="trainKeyNote"></div>
   <button class="note" id="nativeNote" style="text-align:left"></button>
 </div>
 
@@ -258,7 +266,7 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
         <span id="pGoTxt">Walk</span></button>
       <button class="btn" id="pSave"></button>
     </div>
-    <div class="btns"><button class="btn" id="pStop">➕ Add as stop</button></div>
+    <div class="btns"><button class="btn" id="pTrain">🚆 By train</button><button class="btn" id="pStop">➕ Add as stop</button></div>
     <div class="btns"><a class="btn" id="pStreet" target="_blank" rel="noopener" style="text-decoration:none">👁 Street View</a></div>
     <div class="note" id="pExit"></div>
   </div>
@@ -295,6 +303,32 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
       <button class="endbtn" id="nEnd">End</button>
     </div>
     <div class="btns" style="margin-top:10px"><button class="btn" id="nAR" style="height:42px;font-size:15px">📷 AR arrow view</button><button class="btn" id="nShare" style="height:42px;font-size:15px">Share ETA</button></div>
+  </div>
+
+  <!-- TRAIN JOURNEYS: GOOGLE KEY -->
+  <div id="vTrainKey" class="view hidden">
+    <div class="head"><div class="tx"><p class="title">Train journeys</p><div class="subt">Google Routes API · trains &amp; subways only</div></div><button class="close" data-close>✕</button></div>
+    <div class="note">Journey plans by train, subway and tram come from the Google Routes API using your own API key. In Google Cloud: enable the <b>Routes API</b> (billing account required), create an API key, restrict it to the website <b>https://kbf-1.github.io/*</b> and to the Routes API, then paste it here. It is stored only on this device and sent only to Google.</div>
+    <label class="field"><span>Google API key</span><input id="gKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <div class="btns"><button class="btn primary" id="gSave">Test &amp; save</button><button class="btn" id="gRemove">Remove key</button></div>
+    <div class="note" id="gStatus"></div>
+    <div class="btns"><a class="btn" href="https://console.cloud.google.com/google/maps-apis/api-list" target="_blank" rel="noopener" style="text-decoration:none">Google Cloud console ↗</a></div>
+  </div>
+
+  <!-- TRAIN JOURNEYS: OPTIONS -->
+  <div id="vTrains" class="view hidden">
+    <div class="head"><div class="tx"><p class="title">By train</p><div class="subt" id="tjSub"></div></div><button class="close" data-close>✕</button></div>
+    <div class="toggleRow"><select id="tjWhen" style="font:inherit;border:0;background:none;color:var(--accent);font-weight:600"><option value="now">Leave now</option><option value="depart">Depart at</option><option value="arrive">Arrive by</option></select>
+      <input id="tjTime" type="datetime-local" class="hidden" style="font:inherit;border:0;background:none;color:var(--fg);max-width:60%"></div>
+    <label class="toggleRow"><span>🚶 Less walking</span><input type="checkbox" class="sw" id="tjLess"></label>
+    <div id="tjBody"></div>
+  </div>
+
+  <!-- TRAIN JOURNEYS: ONE JOURNEY -->
+  <div id="vTrip" class="view hidden">
+    <div class="head"><div class="tx"><div class="big" id="tpTimes" style="font-size:28px"></div><div class="subt" id="tpSub"></div></div><button class="close" data-close>✕</button></div>
+    <div id="tpBody"></div>
+    <div class="btns"><button class="btn primary" id="tpWalk">Walk to the station</button><button class="btn" id="tpBack">All options</button></div>
   </div>
 
   <!-- JAPAN TRANSIT: ODPT KEY -->
@@ -1463,6 +1497,128 @@ $('#odptSave').onclick = async () => {
 $('#odptRemove').onclick = () => {
   delete localStorage.odptKey; Object.keys(localStorage).filter(k => k.startsWith('odpt:')).forEach(k => localStorage.removeItem(k));
   $('#odptKey').value = ''; $('#odptStatus').textContent = 'Key and saved timetables removed from this device.'; renderTransitNote();
+};
+
+/* ---------------- Train journeys (Google Routes API, trains & subways only) ---------------- */
+const gKey = () => localStorage.gRoutesKey || '';
+const gErr = e => e?.kind === 'auth' ? 'Google says the API key is not valid – check it under map layers › Train journeys.'
+  : e?.kind === 'denied' ? 'Google refused the request: ' + (e.message || '') + ' (Is the Routes API enabled with billing, and is the key allowed for this website?)'
+  : e?.kind === 'network' ? 'Can’t reach Google right now (no connection?).' : e?.kind === 'rate' ? 'Google rate limit – try again in a minute.'
+  : 'Google error: ' + (e?.message || 'unknown');
+function renderTrainNote() {
+  $('#trainKeyNote').textContent = gKey() ? 'Google key saved. Open a place and tap “🚆 By train”. Routes with buses are never shown.'
+    : 'No Google key yet: train journey planning is unavailable. Walking routes and ODPT departures work without it.';
+}
+renderTrainNote();
+$('#trainKeyBtn').onclick = () => { $('#mapPicker').classList.add('hidden'); openTrainKey(); };
+function openTrainKey(msg) {
+  $('#gKey').value = gKey();
+  $('#gStatus').textContent = msg || (gKey() ? 'A key is saved on this device.' : 'No key saved – train journeys are unavailable until you add one.');
+  showView('vTrainKey');
+}
+$('#gSave').onclick = async () => {
+  const key = $('#gKey').value.trim();
+  if (!key) { $('#gStatus').textContent = 'Paste your API key first.'; return; }
+  $('#gStatus').textContent = 'Checking the key with Google…';
+  const from = S.pos || [139.7016, 35.6580], to = S.pos ? [S.pos[0] + 0.02, S.pos[1]] : [139.7671, 35.6812];
+  try {
+    await Trains.create({key}).plan(from, to);
+    localStorage.gRoutesKey = key; $('#gStatus').textContent = '✓ Key works – Google answered a transit request. Saved on this device.';
+  } catch (e) {
+    if (e.kind === 'network') { localStorage.gRoutesKey = key; $('#gStatus').textContent = 'Saved, but not verified: ' + gErr(e); }
+    else $('#gStatus').textContent = '✗ Not saved. ' + gErr(e);
+  }
+  renderTrainNote();
+};
+$('#gRemove').onclick = () => { delete localStorage.gRoutesKey; $('#gKey').value = ''; $('#gStatus').textContent = 'Key removed from this device.'; renderTrainNote(); };
+
+const TJ = {res: null, place: null, from: null, seq: 0};
+const tjTime = (d, tz) => d ? d.toLocaleTimeString(LANG, {hour: '2-digit', minute: '2-digit', ...(tz ? {timeZone: tz} : {})}) : '–';
+const tjMin = s => s == null ? '' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.round(s % 3600 / 60) + ' min';
+const tjBadge = t => `<span class="badge" style="border-color:${esc(t.color || 'var(--sub)')}">${esc(t.short || t.line || t.vehicleName || 'Train')}</span>`;
+const tjVehicle = t => ({SUBWAY: 'Subway', METRO_RAIL: 'Metro', TRAM: 'Tram', MONORAIL: 'Monorail', FUNICULAR: 'Funicular', HIGH_SPEED_TRAIN: 'High-speed train', LONG_DISTANCE_TRAIN: 'Long-distance train', COMMUTER_TRAIN: 'Commuter train'})[t.vehicle] || 'Train';
+$('#pTrain').onclick = () => openTrains();
+$('#tjWhen').onchange = () => {
+  const now = $('#tjWhen').value === 'now'; $('#tjTime').classList.toggle('hidden', now);
+  if (!now && !$('#tjTime').value) { const d = new Date(Date.now() + 15 * 60e3 - new Date().getTimezoneOffset() * 60e3); $('#tjTime').value = d.toISOString().slice(0, 16); }
+  searchTrains();
+};
+$('#tjTime').onchange = () => searchTrains();
+$('#tjLess').onchange = () => searchTrains();
+function openTrains() {
+  if (!gKey()) { openTrainKey('Add a Google API key to plan train journeys. Without it Footpath shows no train routes rather than guessing.'); return; }
+  if (!S.place) return;
+  if (!S.pos) { toast('Waiting for your GPS location…'); return; }
+  if (S.nav) { toast('End navigation to plan a train journey'); return; }
+  TJ.place = S.place; TJ.from = S.pos.slice();
+  $('#tjSub').textContent = 'to ' + S.place.name + ' · trains & subways only';
+  showView('vTrains'); searchTrains();
+}
+async function searchTrains() {
+  if (!TJ.place) return;
+  const seq = ++TJ.seq, mode = $('#tjWhen').value, t = $('#tjTime').value ? new Date($('#tjTime').value) : null;
+  const when = {lessWalking: $('#tjLess').checked};
+  if (mode === 'depart' && t) when.departAt = t; else if (mode === 'arrive' && t) when.arriveBy = t;
+  $('#tjBody').innerHTML = '<div class="spinner"></div>';
+  try {
+    const res = await Trains.create({key: gKey()}).plan(TJ.from, TJ.place.ll, when);
+    if (seq !== TJ.seq) return;
+    TJ.res = res; renderTrains();
+  } catch (e) {
+    if (seq !== TJ.seq) return;
+    $('#tjBody').innerHTML = `<div class="status alert">${esc(gErr(e))}</div>` + (e.kind === 'auth' || e.kind === 'denied' ? '<div class="btns"><button class="btn" id="tjFix">Check key</button></div>' : '');
+    const f = $('#tjFix'); if (f) f.onclick = () => openTrainKey();
+  }
+}
+function renderTrains() {
+  const {journeys, rejected, returned, fetchedAt} = TJ.res;
+  const buses = rejected.filter(r => r.reason === 'bus').length, other = rejected.filter(r => r.reason === 'not-rail').length;
+  const hidden = [buses ? `${buses} with buses` : '', other ? `${other} with other vehicles (${[...new Set(rejected.filter(r => r.reason === 'not-rail').map(r => r.vehicle.toLowerCase().replace(/_/g, ' ')))].join(', ')})` : ''].filter(Boolean).join(' and ');
+  let h = '';
+  if (!journeys.length) {
+    h = returned === 0
+      ? `<div class="status">Google found no public transport route for this trip and time. Google’s transit coverage differs by country and operator, so this does not mean no train exists. Try another time, or check the station’s departures.</div>`
+      : rejected.every(r => r.reason === 'walk-only')
+        ? `<div class="status">Google suggests walking the whole way – no train route is faster here.</div>`
+        : `<div class="status">Google only suggested routes that are not train-only (${esc(hidden)}). Footpath doesn’t show them. Try another time.</div>`;
+  }
+  journeys.forEach((j, i) => {
+    const tz = j.timeZone, trains = j.segments.filter(s => s.kind === 'train');
+    h += `<button class="tj" data-j="${i}"><div class="tt">${j.leave ? tjTime(j.leave, tz) : 'Time not given'} → ${j.arrive ? tjTime(j.arrive, tz) : 'time not given'}</div>
+      <div class="sm">${j.leave && j.arrive ? tjMin((j.arrive - j.leave) / 1000) + ' · ' : ''}${j.transfers ? j.transfers + (j.transfers === 1 ? ' transfer' : ' transfers') : 'No transfers'} · ${esc(dist(j.walkMeters))} walking${j.fare?.units ? ` · ${esc(j.fare.currencyCode || '')} ${esc(j.fare.units)}` : ''}</div>
+      <div class="chain">🚶 ${trains.map(t => `${tjBadge(t)}${esc(t.from)} ${esc(t.depText || tjTime(t.dep, tz))}`).join(' › ')} › 🚶</div></button>`;
+  });
+  const tzNote = journeys[0]?.timeZone && journeys[0].timeZone !== Intl.DateTimeFormat().resolvedOptions().timeZone ? ` Times are local time there (${esc(journeys[0].timeZone)}).` : '';
+  if (journeys.length) h += `<div class="note">Scheduled times from Google Maps transit data, fetched ${tjTime(fetchedAt)} (your time). Not live: delays and platforms are not included.${hidden && journeys.length ? ` Hidden: ${esc(hidden)} (Footpath plans trains and subways only).` : ''} “Leave” and “arrive” add Google’s walking time to the first and last train.${tzNote}</div>`;
+  if (odptClient()) h += `<div class="btns"><button class="btn" id="tjOdpt">🚆 Live departures near me (ODPT)</button></div>`;
+  $('#tjBody').innerHTML = h;
+  document.querySelectorAll('#tjBody .tj').forEach(b => b.onclick = () => openTrip(+b.dataset.j));
+  const o = $('#tjOdpt'); if (o) o.onclick = () => openDepartures();
+}
+function openTrip(i) {
+  const j = TJ.res.journeys[i], tz = j.timeZone; TJ.j = j;
+  $('#tpTimes').textContent = `${tjTime(j.leave, tz)} → ${tjTime(j.arrive, tz)}`;
+  $('#tpSub').textContent = `${j.transfers ? j.transfers + (j.transfers === 1 ? ' transfer' : ' transfers') : 'No transfers'} · to ${TJ.place.name}`;
+  $('#tpBody').innerHTML = j.segments.map(s => {
+    if (s.kind === 'walk') {
+      const what = s.role === 'start' ? `Walk to ${esc(s.toName || 'the station')}` : s.role === 'end' ? `Walk to ${esc(TJ.place.name)}` : `Transfer: walk from ${esc(s.fromName)} to ${esc(s.toName)}`;
+      return `<div class="seg"><div class="ic">🚶</div><div>${what}</div><div class="sm">${tjMin(s.sec) || 'time not given'} · ${esc(dist(s.meters))}</div></div>`;
+    }
+    const wait = s.waitSec != null && s.waitSec >= 0 ? ` · ${tjMin(s.waitSec)} until departure after the previous train` : '';
+    return `<div class="seg"><div class="ic">🚆</div><div>${tjBadge(s)}<b>${esc(s.line || s.short || tjVehicle(s))}</b>${s.headsign ? ` toward ${esc(s.headsign)}` : ''}</div>
+      <div class="sm"><b style="color:var(--fg)">${esc(s.depText || tjTime(s.dep, tz))}</b> ${esc(s.from)} → <b style="color:var(--fg)">${esc(s.arrText || tjTime(s.arr, tz))}</b> ${esc(s.to)}</div>
+      <div class="sm">${tjVehicle(s)}${s.stops != null ? ` · ${s.stops} ${s.stops === 1 ? 'stop' : 'stops'}` : ''}${s.headwaySec ? ` · about every ${Math.round(s.headwaySec / 60)} min` : ''}${s.trip ? ` · ${esc(s.trip)}` : ''}${s.agency ? ` · ${esc(s.agency)}` : ''}${wait}</div>
+      <div class="sm">Platform: not provided by Google</div></div>`;
+  }).join('') + `<div class="note">Scheduled times from Google Maps transit data. Not live.</div>`;
+  const first = j.segments.find(s => s.kind === 'train');
+  $('#tpWalk').textContent = `Walk to ${first.from || 'the station'}`;
+  $('#tpWalk').disabled = !first.fromLL;
+  showView('vTrip');
+}
+$('#tpBack').onclick = () => showView('vTrains');
+$('#tpWalk').onclick = () => {
+  const t = TJ.j?.segments.find(s => s.kind === 'train'); if (!t?.fromLL) return;
+  openPlace({name: t.from, sub: `${t.line || tjVehicle(t)} · departs ${t.depText || tjTime(t.dep, TJ.j.timeZone)}`, ll: t.fromLL}); previewRoute();
 };
 
 const T = {groups: null, group: null, timer: null};

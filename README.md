@@ -19,7 +19,8 @@ Footpath comes in two forms that share the same code:
 | Search | Photon (Komoot) | No |
 | Nearby places, shade/trees, fountains, station exits | Overpass API (OpenStreetMap) | No |
 | Weather and heat warnings | Open-Meteo | No |
-| **Japan train timetables, platforms, live delays, service status** | **ODPT (Open Data for Public Transportation)** | **Yes, your own free key** |
+| **Japan train timetables, platforms, live delays, service status** | **ODPT (Open Data for Public Transportation)** | **Yes, your own free key** (optional) |
+| **Train journey planning (trains, subways, transfers)** | **Google Routes API** (`computeRoutes`, transit) | **Yes, your own Google Cloud key with billing** (optional) |
 
 The community servers are free and have fair-use limits, so they can sometimes be slow or busy.
 
@@ -59,7 +60,54 @@ repository.** The repository is public. Remove the key in the same screen with *
 **Not covered:**
 - **Most JR lines and Osaka/Kyoto railways:** not in the standard ODPT API.
 - **Crowding, closures and indoor station maps:** ODPT doesn't provide these.
-- **Journey planning** (which train to take, transfers): this needs a journey-planner API (paid key). It isn't built.
+- **Journey planning:** not from ODPT. See "Train journeys (Google Routes API)" below.
+
+## Train journeys (Google Routes API): setup
+
+Footpath plans journeys **by train, subway and tram only**, with walking to, between and from stations. Without a
+Google key there is no journey planning at all; walking routes and ODPT departures work without it.
+
+1. Go to **https://console.cloud.google.com/** and create a project (or use one you have).
+2. Add a **billing account** to the project. Google requires this for the Routes API, even within the free monthly
+   usage. Transit requests are billed per request after that; check Google's current pricing page.
+3. Under **APIs & Services → Library**, enable **Routes API**.
+4. Under **APIs & Services → Credentials**, create an **API key**, then restrict it:
+   - **Application restriction → Websites:** `https://kbf-1.github.io/*` (the iPhone app loads the same site, so one
+     key works for both).
+   - **API restriction:** Routes API only.
+5. In Footpath, open **map layers → 🚆 Train journeys (Google Routes API)**, paste the key, and tap **Test & save**.
+   Footpath sends one real transit request to check it.
+6. Open any place and tap **🚆 By train**.
+
+The key is stored only on your device (localStorage) and sent only to `routes.googleapis.com`. **Never commit it to
+this public repository.** The website restriction stops other sites from using it if it leaks.
+
+**How routes are checked:**
+- Footpath asks Google for `TRAIN`, `SUBWAY` and `LIGHT_RAIL`. Google treats that only as a preference and can
+  still return buses, so every step of every returned route is checked as well.
+- A route is **rejected** if any step uses a bus (`BUS`, `INTERCITY_BUS`, `TROLLEYBUS`, `SHARE_TAXI`) or any other
+  non-rail vehicle (ferry, cable car, gondola, unknown). Accepted vehicles: rail, heavy rail, commuter,
+  high-speed and long-distance trains, subway, metro, monorail, tram, funicular.
+- The list says how many routes were hidden and why. If every route Google returned used a bus, Footpath shows that
+  instead of a route.
+
+**What you see:** leave and arrive times, the number of transfers, and walking distance. Each train shows line,
+direction, departure and arrival stations and times, number of stops, roughly how often it runs, and the operator.
+Each transfer shows its walk and the wait until the next train. "Walk to the station" starts a Footpath walking route
+to the first station.
+
+**Labels and limits:**
+- Times are Google's **scheduled** times, shown in the station's local time zone. Live delays aren't included. If a
+  time is missing, it shows "time not given". "Leave" and "arrive" add Google's own walking time to the first and
+  last train.
+- Platforms are **not** in the Routes API, so each train says "Platform: not provided by Google". In Tokyo, ODPT can
+  show platforms on the station departures screen.
+- **Japan coverage is not confirmed.** Developers have reported that Google's older Directions API returns no transit
+  routes in Japan, even when the Google Maps app shows them. It hasn't been checked with a real key whether the Routes
+  API behaves the same. If Google returns nothing, Footpath says so plainly ("Google found no public transport
+  route…") and invents no alternative.
+- ODPT stays optional and separate. If an ODPT key is saved, the train list also offers "Live departures near me
+  (ODPT)".
 
 ## Permissions
 
@@ -73,7 +121,9 @@ repository.** The repository is public. Remove the key in the same screen with *
 
 ## Tests
 
-- `node --test tests/odpt.test.js` runs the ODPT client unit tests (sample responses in ODPT's documented format).
+- `node --test tests/odpt.test.js tests/trains.test.js` runs the ODPT client and train journey planner unit tests,
+  using sample responses in ODPT's and Google's documented formats. The train tests include bus, ferry and
+  walk-only rejection, missing times, and error handling.
 - `cd ios/FootpathKit && swift test` runs the native navigation engine tests (macOS with Xcode).
 - GitHub Actions (`.github/workflows/ios.yml`) runs both on every change to the native or transit code. It also
   builds the iPhone app, the Live Activity widget and the Watch app for the simulator.
