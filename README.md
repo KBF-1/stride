@@ -109,6 +109,32 @@ to the first station.
 - ODPT stays optional and separate. If an ODPT key is saved, the train list also offers "Live departures near me
   (ODPT)".
 
+## Experimental: Transit API (api.transit.ls8h.com)
+
+On **By train**, set **Source** to "Transit API (experimental, Japan)". It needs no key.
+
+- **What it is:** an unofficial, free, read-only journey planner for Japan. Docs: https://api.transit.ls8h.com/
+  (OpenAPI: `/api/openapi.json`). Footpath only uses `GET /api/v1/plan`.
+- **Terms** (https://transit.ls8h.com/terms):
+  - Free, no login.
+  - No excessive requests.
+  - Don't present it as official.
+  - Apps should say it's unofficial and unguaranteed.
+  - The service can change or stop without notice.
+
+  Footpath shows that warning on every result.
+- **Data:** 1,095 timetable feeds, including Tokyo Metro, Toei, JR East/Central/West, Osaka Metro, Hankyu, Hanshin,
+  Keihan, Kintetsu, Nankai, Kyoto Subway, Randen and Eizan. Its JR data comes from public timetables that the
+  operator converts itself, not from JR. Its own statement says the legal position may be disputed.
+- **What it doesn't give:** live data, delays, platforms or station coordinates. Footpath labels all times as
+  scheduled. "Walk to the station" is unavailable for this source.
+- **Trains only:**
+  - Footpath requests `avoidModes=bus,ferry,air`. It doesn't use `allowModes=rail`, because that also removes
+    subways.
+  - Every leg is checked as well. A bus or any other non-rail leg rejects the whole journey.
+- **Status:** experimental until reliability and permission for public use are confirmed. ODPT stays a separate
+  provider.
+
 ## Permissions
 
 | Permission | Why | Web app | Native app |

@@ -5,7 +5,7 @@ name: Native app
 
 on:
   push:
-    paths: ['ios/**', 'odpt.js', 'trains.js', 'tests/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'odpt.js', 'trains.js', 'ls8h.js', 'tests/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 jobs:

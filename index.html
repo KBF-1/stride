@@ -16,6 +16,7 @@
 <script src="maplibre-gl.js"></script>
 <script src="odpt.js"></script>
 <script src="trains.js"></script>
+<script src="ls8h.js"></script>
 <style>
 :root{
   --bg:rgba(255,255,255,.82); --bg-solid:#fff; --fg:#111; --sub:#6e6e73; --line:rgba(60,60,67,.14);
@@ -320,6 +321,7 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
     <div class="head"><div class="tx"><p class="title">By train</p><div class="subt" id="tjSub"></div></div><button class="close" data-close>✕</button></div>
     <div class="toggleRow"><select id="tjWhen" style="font:inherit;border:0;background:none;color:var(--accent);font-weight:600"><option value="now">Leave now</option><option value="depart">Depart at</option><option value="arrive">Arrive by</option></select>
       <input id="tjTime" type="datetime-local" class="hidden" style="font:inherit;border:0;background:none;color:var(--fg);max-width:60%"></div>
+    <div class="toggleRow"><span>Source</span><select id="tjProv" style="font:inherit;border:0;background:none;color:var(--accent);font-weight:600"><option value="google">Google Routes API</option><option value="ls8h">Transit API (experimental, Japan)</option></select></div>
     <label class="toggleRow"><span>🚶 Less walking</span><input type="checkbox" class="sw" id="tjLess"></label>
     <div id="tjBody"></div>
   </div>
@@ -1545,8 +1547,11 @@ $('#tjWhen').onchange = () => {
 };
 $('#tjTime').onchange = () => searchTrains();
 $('#tjLess').onchange = () => searchTrains();
+const tjProv = () => localStorage.trainProvider === 'ls8h' ? 'ls8h' : 'google';
+$('#tjProv').onchange = () => { localStorage.trainProvider = $('#tjProv').value; if (tjProv() === 'google' && !gKey()) return openTrains(); searchTrains(); };
 function openTrains() {
-  if (!gKey()) { openTrainKey('Add a Google API key to plan train journeys. Without it Footpath shows no train routes rather than guessing.'); return; }
+  $('#tjProv').value = tjProv();
+  if (tjProv() === 'google' && !gKey()) { openTrainKey('Add a Google API key to plan train journeys. Without it Footpath shows no train routes rather than guessing.'); return; }
   if (!S.place) return;
   if (!S.pos) { toast('Waiting for your GPS location…'); return; }
   if (S.nav) { toast('End navigation to plan a train journey'); return; }
@@ -1561,12 +1566,12 @@ async function searchTrains() {
   if (mode === 'depart' && t) when.departAt = t; else if (mode === 'arrive' && t) when.arriveBy = t;
   $('#tjBody').innerHTML = '<div class="spinner"></div>';
   try {
-    const res = await Trains.create({key: gKey()}).plan(TJ.from, TJ.place.ll, when);
+    const res = tjProv() === 'ls8h' ? await Ls8h.create().plan(TJ.from, TJ.place.ll, when) : await Trains.create({key: gKey()}).plan(TJ.from, TJ.place.ll, when);
     if (seq !== TJ.seq) return;
     TJ.res = res; renderTrains();
   } catch (e) {
     if (seq !== TJ.seq) return;
-    $('#tjBody').innerHTML = `<div class="status alert">${esc(gErr(e))}</div>` + (e.kind === 'auth' || e.kind === 'denied' ? '<div class="btns"><button class="btn" id="tjFix">Check key</button></div>' : '');
+    $('#tjBody').innerHTML = `<div class="status alert">${esc(tjProv() === 'ls8h' ? 'Transit API (experimental) unavailable: ' + (e.kind === 'network' ? 'can’t reach it (no connection?)' : e.message) + '. No train routes are shown rather than guessing.' : gErr(e))}</div>` + (e.kind === 'auth' || e.kind === 'denied' ? '<div class="btns"><button class="btn" id="tjFix">Check key</button></div>' : '');
     const f = $('#tjFix'); if (f) f.onclick = () => openTrainKey();
   }
 }
@@ -1576,20 +1581,22 @@ function renderTrains() {
   const hidden = [buses ? `${buses} with buses` : '', other ? `${other} with other vehicles (${[...new Set(rejected.filter(r => r.reason === 'not-rail').map(r => r.vehicle.toLowerCase().replace(/_/g, ' ')))].join(', ')})` : ''].filter(Boolean).join(' and ');
   let h = '';
   if (!journeys.length) {
+    const who = TJ.res.provider === 'ls8h' ? 'The Transit API' : 'Google';
     h = returned === 0
-      ? `<div class="status">Google found no public transport route for this trip and time. Google’s transit coverage differs by country and operator, so this does not mean no train exists. Try another time, or check the station’s departures.</div>`
+      ? TJ.res.provider === 'ls8h' ? `<div class="status">The Transit API (experimental) found no train route for this trip and time. Its coverage is Japan only.</div>` : `<div class="status">Google found no public transport route for this trip and time. Google’s transit coverage differs by country and operator, so this does not mean no train exists. Try another time, or check the station’s departures.</div>`
       : rejected.every(r => r.reason === 'walk-only')
-        ? `<div class="status">Google suggests walking the whole way – no train route is faster here.</div>`
-        : `<div class="status">Google only suggested routes that are not train-only (${esc(hidden)}). Footpath doesn’t show them. Try another time.</div>`;
+        ? `<div class="status">${who} suggests walking the whole way – no train route is faster here.</div>`
+        : `<div class="status">${who} only suggested routes that are not train-only (${esc(hidden)}). Footpath doesn’t show them. Try another time.</div>`;
   }
   journeys.forEach((j, i) => {
     const tz = j.timeZone, trains = j.segments.filter(s => s.kind === 'train');
     h += `<button class="tj" data-j="${i}"><div class="tt">${j.leave ? tjTime(j.leave, tz) : 'Time not given'} → ${j.arrive ? tjTime(j.arrive, tz) : 'time not given'}</div>
-      <div class="sm">${j.leave && j.arrive ? tjMin((j.arrive - j.leave) / 1000) + ' · ' : ''}${j.transfers ? j.transfers + (j.transfers === 1 ? ' transfer' : ' transfers') : 'No transfers'} · ${esc(dist(j.walkMeters))} walking${j.fare?.units ? ` · ${esc(j.fare.currencyCode || '')} ${esc(j.fare.units)}` : ''}</div>
+      <div class="sm">${j.leave && j.arrive ? tjMin((j.arrive - j.leave) / 1000) + ' · ' : ''}${j.transfers ? j.transfers + (j.transfers === 1 ? ' transfer' : ' transfers') : 'No transfers'} · ${j.walkMeters != null ? esc(dist(j.walkMeters)) : tjMin(j.walkSec)} walking${j.fare?.units ? ` · ${esc(j.fare.currencyCode || '')} ${esc(j.fare.units)}` : ''}</div>
       <div class="chain">🚶 ${trains.map(t => `${tjBadge(t)}${esc(t.from)} ${esc(t.depText || tjTime(t.dep, tz))}`).join(' › ')} › 🚶</div></button>`;
   });
   const tzNote = journeys[0]?.timeZone && journeys[0].timeZone !== Intl.DateTimeFormat().resolvedOptions().timeZone ? ` Times are local time there (${esc(journeys[0].timeZone)}).` : '';
-  if (journeys.length) h += `<div class="note">Scheduled times from Google Maps transit data, fetched ${tjTime(fetchedAt)} (your time). Not live: delays and platforms are not included.${hidden && journeys.length ? ` Hidden: ${esc(hidden)} (Footpath plans trains and subways only).` : ''} “Leave” and “arrive” add Google’s walking time to the first and last train.${tzNote}</div>`;
+  if (journeys.length && TJ.res.provider === 'ls8h') h += `<div class="note">⚠︎ Experimental: unofficial Transit API (api.transit.ls8h.com), not an official operator service. Scheduled timetable times only – not live, no delays, no platforms. Accuracy is not guaranteed; check the operator’s official information before you travel.${hidden ? ` Hidden: ${esc(hidden)}.` : ''}${journeys.some(j => j.headwayBased) ? ' Some times are worst-case estimates from service frequency.' : ''} Times are Japan time.</div>`;
+  else if (journeys.length) h += `<div class="note">Scheduled times from Google Maps transit data, fetched ${tjTime(fetchedAt)} (your time). Not live: delays and platforms are not included.${hidden && journeys.length ? ` Hidden: ${esc(hidden)} (Footpath plans trains and subways only).` : ''} “Leave” and “arrive” add Google’s walking time to the first and last train.${tzNote}</div>`;
   if (odptClient()) h += `<div class="btns"><button class="btn" id="tjOdpt">🚆 Live departures near me (ODPT)</button></div>`;
   $('#tjBody').innerHTML = h;
   document.querySelectorAll('#tjBody .tj').forEach(b => b.onclick = () => openTrip(+b.dataset.j));
@@ -1602,16 +1609,16 @@ function openTrip(i) {
   $('#tpBody').innerHTML = j.segments.map(s => {
     if (s.kind === 'walk') {
       const what = s.role === 'start' ? `Walk to ${esc(s.toName || 'the station')}` : s.role === 'end' ? `Walk to ${esc(TJ.place.name)}` : `Transfer: walk from ${esc(s.fromName)} to ${esc(s.toName)}`;
-      return `<div class="seg"><div class="ic">🚶</div><div>${what}</div><div class="sm">${tjMin(s.sec) || 'time not given'} · ${esc(dist(s.meters))}</div></div>`;
+      return `<div class="seg"><div class="ic">🚶</div><div>${what}</div><div class="sm">${tjMin(s.sec) || 'time not given'}${s.meters != null ? ' · ' + esc(dist(s.meters)) : ''}</div></div>`;
     }
     const wait = s.waitSec != null && s.waitSec >= 0 ? ` · ${tjMin(s.waitSec)} until departure after the previous train` : '';
     return `<div class="seg"><div class="ic">🚆</div><div>${tjBadge(s)}<b>${esc(s.line || s.short || tjVehicle(s))}</b>${s.headsign ? ` toward ${esc(s.headsign)}` : ''}</div>
       <div class="sm"><b style="color:var(--fg)">${esc(s.depText || tjTime(s.dep, tz))}</b> ${esc(s.from)} → <b style="color:var(--fg)">${esc(s.arrText || tjTime(s.arr, tz))}</b> ${esc(s.to)}</div>
       <div class="sm">${tjVehicle(s)}${s.stops != null ? ` · ${s.stops} ${s.stops === 1 ? 'stop' : 'stops'}` : ''}${s.headwaySec ? ` · about every ${Math.round(s.headwaySec / 60)} min` : ''}${s.trip ? ` · ${esc(s.trip)}` : ''}${s.agency ? ` · ${esc(s.agency)}` : ''}${wait}</div>
-      <div class="sm">Platform: not provided by Google</div></div>`;
-  }).join('') + `<div class="note">Scheduled times from Google Maps transit data. Not live.</div>`;
+      <div class="sm">Platform: not provided by ${TJ.res.provider === 'ls8h' ? 'the Transit API' : 'Google'}${s.headwayBased ? ' · times are worst-case from service frequency' : ''}</div></div>`;
+  }).join('') + (TJ.res.provider === 'ls8h' ? `<div class="note">⚠︎ Experimental, unofficial Transit API. Scheduled timetable times, not live. Check official operator information.</div>` : `<div class="note">Scheduled times from Google Maps transit data. Not live.</div>`);
   const first = j.segments.find(s => s.kind === 'train');
-  $('#tpWalk').textContent = `Walk to ${first.from || 'the station'}`;
+  $('#tpWalk').textContent = first.fromLL ? `Walk to ${first.from || 'the station'}` : 'Station location not provided';
   $('#tpWalk').disabled = !first.fromLL;
   showView('vTrip');
 }
