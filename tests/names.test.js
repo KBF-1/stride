@@ -20,12 +20,13 @@ test('one kanji name with two readings is decided by place or id, and left alone
   assert.strictEqual(n.station('日本橋'), null);
 });
 test('destinations: train type, train number and 行 are separated from the station', () => {
-  assert.deepStrictEqual(n.headsign('のぞみ254号 東京'), {train: 'Nozomi 254', to: 'Tokyo', ja: '東京'});
-  assert.deepStrictEqual(n.headsign('特急 はるか22号 京都'), {train: 'Haruka 22', to: 'Kyoto', ja: '京都'});
+  assert.deepStrictEqual(n.headsign('のぞみ254号 東京'), {train: 'Nozomi 254', kind: null, to: 'Tokyo', ja: '東京'});
+  assert.deepStrictEqual(n.headsign('特急 はるか22号 京都'), {train: 'Haruka 22', kind: 'Limited Express', to: 'Kyoto', ja: '京都'});
   assert.strictEqual(n.headsign('特別快速 小田原').to, 'Odawara');
   assert.strictEqual(n.headsign('Kuki行').to, 'Kuki');
   assert.strictEqual(n.headsign('(Fライナー F-Liner) 元町・中華街 Motomachi-Chūkagai').to, 'Motomachi-Chukagai');
-  assert.deepStrictEqual(n.headsign('普通 架空'), {train: null, to: null, ja: '架空'});
+  assert.deepStrictEqual(n.headsign('普通 架空'), {train: null, kind: 'Local', to: null, ja: '架空'});
+  assert.deepStrictEqual(n.headsign('みやこ路快速 京都'), {train: null, kind: 'Miyakoji Rapid', to: 'Kyoto', ja: '京都'});
 });
 test('lines: all parts need a published name', () => {
   assert.strictEqual(n.line('御堂筋線'), 'Midosuji Line');
@@ -35,6 +36,12 @@ test('lines: all parts need a published name', () => {
   assert.strictEqual(n.line('空港線'), null);
 });
 const seg = o => ({kind: 'train', line: '山手線（内回り）', short: '普通', headsign: '普通 大崎', from: '渋谷', to: '大崎', fromId: 'scrape-jreast-yamanote:odpt.Station:JR-East.Yamanote.Shibuya', toId: 'scrape-jreast-yamanote:odpt.Station:JR-East.Yamanote.Osaki', ...o});
+test('the published names file covers stations and lines all over Japan', () => {
+  const n = Names.create(JSON.parse(require('node:fs').readFileSync(require('node:path').join(__dirname, '../names-en.json'), 'utf8')));
+  for (const [ja, en] of Object.entries({'博多': 'Hakata', '名古屋': 'Nagoya', '広島': 'Hiroshima', '札幌': 'Sapporo', '那覇空港': 'Naha Airport', '松山': 'Matsuyama', '金沢': 'Kanazawa', '吉良吉田': 'Kira Yoshida', '三国ヶ丘': 'Mikunigaoka'})) assert.strictEqual(n.station(ja), en);
+  assert.strictEqual(n.station('日本橋', {near: [[135.50, 34.66]]}), 'Nippombashi'); assert.strictEqual(n.station('日本橋'), null);
+  for (const [ja, en] of Object.entries({'犬山線': 'Inuyama Line', '天神大牟田線・太宰府線': 'Tenjin Omuta Line / Dazaifu Line', '函館本線・室蘭本線（函館〜長万部〜東室蘭）': 'Hakodate Main Line / Muroran Main Line', '奥羽本線（大曲方面）・奥羽本線（福島〜秋田）（上り）': 'Ou Main Line', '仙石線（下り）': 'Senseki Line'})) assert.strictEqual(n.line(ja), en);
+});
 test('ODPT titles come first; the Japanese fields are not changed', async () => {
   const s = seg(), w = {kind: 'walk'}, odpt = {railways: async () => ({data: [{id: 'odpt.Railway:JR-East.Yamanote', title: {en: 'Yamanote Line'}, code: 'JY'}]}),
     lineStations: async () => ({data: [{id: 'odpt.Station:JR-East.Yamanote.Shibuya', title: {ja: '渋谷', en: 'Shibuya'}}]})};

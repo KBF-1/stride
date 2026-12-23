@@ -1,6 +1,6 @@
 /* Footpath – official English names for Japanese stations, lines and train types.
  * Sources, in this order: ODPT titles (the operators' own English), English already in the timetable's text,
- * then names-en.json (OpenStreetMap name:en). Nothing is translated or romanised by guesswork:
+ * then names-en.json (stations: OpenStreetMap name:en; lines: open-data-jp-railway-lines). Nothing is translated or romanised by guesswork:
  * a name without a published English form keeps its Japanese name. */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -10,13 +10,13 @@
   // Train types as printed on English signs and timetables (ODPT train type titles; 新快速 etc. from JR's own English pages).
   const TYPES = {'普通': 'Local', '各停': 'Local', '各駅停車': 'Local', '快速': 'Rapid', '急行': 'Express', '特急': 'Limited Express', '準急': 'Semi Express', '快速急行': 'Rapid Express',
     '通勤快速': 'Commuter Rapid', '通勤急行': 'Commuter Express', '通勤特急': 'Commuter Limited Express', '快特': 'Rapid Limited Express', 'エアポート快特': 'Airport Rapid Limited Express',
-    'アクセス特急': 'Access Express', '新快速': 'Special Rapid', '特別快速': 'Special Rapid', 'Fライナー': 'F-Liner', 'Sトレイン': 'S-TRAIN', 'THライナー': 'TH-LINER'};
+    'アクセス特急': 'Access Express', '新快速': 'Special Rapid', '特別快速': 'Special Rapid', '紀州路快速': 'Kishuji Rapid', '大和路快速': 'Yamatoji Rapid', 'みやこ路快速': 'Miyakoji Rapid', '関空快速': 'Kansai Airport Rapid', 'Fライナー': 'F-Liner', 'Sトレイン': 'S-TRAIN', 'THライナー': 'TH-LINER'};
   // Named trains: the operators' own spelling.
   const TRAINS = {'のぞみ': 'Nozomi', 'ひかり': 'Hikari', 'こだま': 'Kodama', 'みずほ': 'Mizuho', 'さくら': 'Sakura', 'つばめ': 'Tsubame', 'はやぶさ': 'Hayabusa', 'はやて': 'Hayate', 'やまびこ': 'Yamabiko',
     'なすの': 'Nasuno', 'こまち': 'Komachi', 'つばさ': 'Tsubasa', 'とき': 'Toki', 'たにがわ': 'Tanigawa', 'かがやき': 'Kagayaki', 'はくたか': 'Hakutaka', 'つるぎ': 'Tsurugi', 'あさま': 'Asama',
     'はるか': 'Haruka', 'サンダーバード': 'Thunderbird', 'くろしお': 'Kuroshio', 'ひのとり': 'Hinotori', 'ラピート': "rapi:t", 'スカイライナー': 'Skyliner', '成田エクスプレス': "Narita Express", 'あずさ': 'Azusa',
     'かいじ': 'Kaiji', 'ひたち': 'Hitachi', 'ときわ': 'Tokiwa', '踊り子': 'Odoriko', 'サフィール踊り子': 'Saphir Odoriko', '湘南': 'Shonan'};
-  // Major lines outside the ODPT area: the operators' own English names. A name used by two operators with different English is left out.
+  // Major lines outside the ODPT area, and the ones names-en.json has no English for.
   const LINES = {'東海道新幹線': 'Tokaido Shinkansen', '山陽新幹線': 'Sanyo Shinkansen', '九州新幹線': 'Kyushu Shinkansen', '西九州新幹線': 'Nishi Kyushu Shinkansen', '東北新幹線': 'Tohoku Shinkansen',
     '北海道新幹線': 'Hokkaido Shinkansen', '上越新幹線': 'Joetsu Shinkansen', '北陸新幹線': 'Hokuriku Shinkansen', '山形新幹線': 'Yamagata Shinkansen', '秋田新幹線': 'Akita Shinkansen',
     '東海道本線': 'Tokaido Main Line', '山陽本線': 'Sanyo Main Line', '東北本線': 'Tohoku Main Line', 'JR京都線': 'JR Kyoto Line', 'JR神戸線': 'JR Kobe Line', '琵琶湖線': 'Biwako Line', 'JR宝塚線': 'JR Takarazuka Line',
@@ -24,7 +24,10 @@
     '御堂筋線': 'Midosuji Line', '谷町線': 'Tanimachi Line', '四つ橋線': 'Yotsubashi Line', '中央線': 'Chuo Line', '千日前線': 'Sennichimae Line', '堺筋線': 'Sakaisuji Line', '長堀鶴見緑地線': 'Nagahori Tsurumi-ryokuchi Line', '今里筋線': 'Imazatosuji Line',
     '京都線': 'Kyoto Line', '神戸線': 'Kobe Line', '宝塚線': 'Takarazuka Line', '千里線': 'Senri Line', '嵐山線': 'Arashiyama Line', '難波線': 'Namba Line', 'なんば線': 'Namba Line', '大阪線': 'Osaka Line', '南大阪線': 'Minami-Osaka Line', '名古屋線': 'Nagoya Line',
     '京阪本線': 'Keihan Main Line', '南海本線': 'Nankai Main Line', '高野線': 'Koya Line', '烏丸線': 'Karasuma Line', '東西線': 'Tozai Line', '西神・山手線': 'Seishin-Yamate Line', '海岸線': 'Kaigan Line', 'ポートライナー': 'Port Liner', '六甲ライナー': 'Rokko Liner',
-    '東山線': 'Higashiyama Line', '名城線': 'Meijo Line', '名港線': 'Meiko Line', '鶴舞線': 'Tsurumai Line', '桜通線': 'Sakura-dori Line', '箱崎線': 'Hakozaki Line', '七隈線': 'Nanakuma Line', '南北線': 'Namboku Line', '東豊線': 'Toho Line', 'ゆいレール': 'Yui Rail'};
+    '東山線': 'Higashiyama Line', '名城線': 'Meijo Line', '名港線': 'Meiko Line', '鶴舞線': 'Tsurumai Line', '桜通線': 'Sakura-dori Line', '箱崎線': 'Hakozaki Line', '七隈線': 'Nanakuma Line', '南北線': 'Namboku Line', '東豊線': 'Toho Line', 'ゆいレール': 'Yui Rail',
+    '東海道線': 'Tokaido Line', '山陽線': 'Sanyo Line', '函館本線': 'Hakodate Main Line', '室蘭本線': 'Muroran Main Line', '奥羽本線': 'Ou Main Line', '中央本線': 'Chuo Main Line', '関西本線': 'Kansai Main Line', '北陸本線': 'Hokuriku Main Line', '山陰本線': "San'in Main Line",
+    '鹿児島本線': 'Kagoshima Main Line', '日豊本線': 'Nippo Main Line', '長崎本線': 'Nagasaki Main Line', '筑肥線': 'Chikuhi Line', '飯田線': 'Iida Line', '姫新線': 'Kishin Line', 'ことでん長尾線': 'Kotoden Nagao Line', 'ことでん琴平線': 'Kotoden Kotohira Line',
+    '近鉄特急': 'Kintetsu Limited Express', 'エアポート': 'Rapid Airport'};
   const LOOPS = {'内回り': 'Inner Loop', '外回り': 'Outer Loop'};
 
   const isJa = s => /[\u3040-\u30ff\u3400-\u9fff々〆]/.test(s || '');
@@ -58,7 +61,7 @@
     function station(name, {tail, near} = {}) {
       const e = embedded(name); if (e) return e.en;
       if (!isJa(name)) return name ? official(name) || splitId(name) : null;
-      const hit = Object.hasOwn(st, name) ? st[name] : null;
+      const same = [name, name.replace(/ヶ/g, 'ケ'), name.replace(/ケ/g, 'ヶ')].find(x => Object.hasOwn(st, x)), hit = same ? st[same] : null;   // 三国ヶ丘 = 三国ケ丘
       if (!hit) { const base = name.replace(/[〈（(<].*$/, '').replace(/駅$/, ''); return base && base !== name ? station(base, {tail, near}) : null; }
       if (typeof hit === 'string') return hit;
       if (tail) { const t = hit.find(h => norm(h[0]) === norm(tail)); if (t) return t[0]; }
@@ -72,27 +75,27 @@
       const loop = /[（(](内回り|外回り)/.exec(name), base = name.replace(/[（(].*$/, '').trim();
       const get = x => Object.hasOwn(LINES, x) ? LINES[x] : Object.hasOwn(ln, x) ? ln[x] : null, all = l => l.length > 1 && l.every(Boolean) ? l.join(' / ') : null;
       // "東海道本線（JR京都線・神戸線・琵琶湖線）": the brackets hold the names on the signs
-      const signs = /（([^（）]*)）$/.exec(name), en = (signs && all(signs[1].split('・').map(x => get('JR' + x) || get(x)))) || get(base) || all(base.split('・').map(get));
+      const signs = /（([^（）]*)）$/.exec(name), en = (signs && all(signs[1].split('・').map(x => get('JR' + x) || get(x)))) || get(base) || all([...new Set(name.replace(/^JR(?=.*本線)/, '').replace(/[（(][^（）()]*[）)]/g, '').split('・'))].map(x => get(x.trim()))) || get(name.replace(/^JR|[（(].*$/g, ''));
       return en ? en + (loop ? ` (${LOOPS[loop[1]]})` : '') : null;
     }
     // "特急 はるか22号 京都", "押上〈スカイツリー前〉行" -> {train: 'Haruka 22', to: 'Kyoto'}; to is null unless every part has an English name
     function headsign(text, {near, odpt} = {}) {
-      let h = String(text || '').trim(), train = null;
+      let h = String(text || '').trim(), train = null, kind = null;
       const lead = /^[（(]([^）)]*)[）)]\s*/.exec(h); if (lead) h = h.slice(lead[0].length);
       const both = embedded(h);
       if (!both) {
         const parts = h.split(/[\s　]+/);
         while (parts.length > 1) {
           const n = /^(.+?)(\d+)号$/.exec(parts[0]);
-          if (n) { train = TRAINS[n[1]] ? `${TRAINS[n[1]]} ${n[2]}` : null; parts.shift(); } else if (TYPES[parts[0]] || TRAINS[parts[0]]) parts.shift(); else break;
+          if (n) { train = TRAINS[n[1]] ? `${TRAINS[n[1]]} ${n[2]}` : null; parts.shift(); } else if (TYPES[parts[0]] || TRAINS[parts[0]] || /(快速|急行|特急|準急|普通|ライナー|号)$/.test(parts[0])) { kind = kind || TYPES[parts[0]] || null; parts.shift(); } else break;
         }
         h = parts.join(' ').replace(/(行き|行|方面)$/, '').trim();
       }
-      if (!h) return {train, to: null, ja: null};
+      if (!h) return {train, kind, to: null, ja: null};
       const one = x => (odpt && odpt(x)) || station(x, {near});
       let to = both ? both.en : one(h);
       if (!to && h.includes('・')) { const all = h.split('・').map(one); if (all.every(Boolean)) to = all.join(' / '); }
-      return {train, to, ja: both ? both.ja : h};
+      return {train, kind, to, ja: both ? both.ja : h};
     }
     const type = t => t ? (isJa(t) ? TYPES[t] || null : t) : null;
     return {station, line, headsign, type, official};
@@ -119,7 +122,7 @@
       const loop = /[（(](内回り|外回り)/.exec(s.line);
       const h = names.headsign(s.headsign, {near, odpt: x => a && titled(a.railway, y => strip(y.title.ja) === strip(x) || (!isJa(x) && norm(y.title.en) === norm(x)))});
       s.en = {line: rw && rw.title.en ? rw.title.en + (loop ? ` (${LOOPS[loop[1]]})` : '') : names.line(s.line), code: (rw && rw.code) || null,
-        type: names.type(s.short), train: h.train, from: at(a, s.from, s.fromId), to: at(b, s.to, s.toId), dest: h.to, destJa: h.ja, odpt: !!rw || !!(a && rail.get(a.railway))};
+        type: names.type(s.short) || (!s.short && h.kind) || null, train: h.train, from: at(a, s.from, s.fromId), to: at(b, s.to, s.toId), dest: h.to, destJa: h.ja, odpt: !!rw || !!(a && rail.get(a.railway))};
     }
     for (const j of journeys) j.segments.forEach((x, i) => {      // walks name the stations of the trains around them
       if (x.kind !== 'walk') return;

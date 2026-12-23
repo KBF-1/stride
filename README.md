@@ -118,8 +118,11 @@ Google key, only the experimental Transit API source below can plan journeys.
 - **Live train on the map:** ODPT reports the station a train is at, or the two it is between, about every 30 seconds. It gives no
   GPS position. The marker sits at that station, or halfway along a dashed line between the two, and its label says which.
 - **English names:** station, line and train names are shown in English with the Japanese beside them (Map labels › 日本語 shows
-  Japanese only). Sources: ODPT titles, then English printed in the timetable, then `names-en.json` from OpenStreetMap (© OpenStreetMap
-  contributors, ODbL; built with `tools/build-names.py`), and the operators' own names for train types and major lines (`names.js`).
+  Japanese only). Sources, in order: ODPT titles; English printed in the timetable; `names-en.json`; the operators' own names for
+  train types and major lines (`names.js`). `names-en.json` covers all of Japan: stations from OpenStreetMap (© OpenStreetMap
+  contributors, ODbL), a few missing ones in `tools/stations-extra.tsv` with the page each was checked on, and lines from
+  [open-data-jp-railway-lines](https://github.com/piuccio/open-data-jp-railway-lines) (MIT). To rebuild it, run
+  `tools/fetch-stations.mjs`, then `tools/build-names.py` (the steps are at the top of each file).
   A name without a published English form stays in Japanese. Service alerts are shown in the languages the operator publishes.
 - Live data past its `dct:valid` time (or older than 5 minutes if none is given) is never shown.
 - **Missed it? Next train** plans again from that station and shows only trains that leave later, without buses.
