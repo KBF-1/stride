@@ -143,6 +143,11 @@ test('planned train: exact live match with platform from the timetable', async (
   assert.strictEqual(r.state, 'live'); assert.strictEqual(r.delaySec, 120); assert.strictEqual(r.platform, '1');
   assert.strictEqual(r.from.en, 'Shibuya'); assert.strictEqual(r.to.en, 'Asakusa');
 });
+test('planned train: the operator’s service alert is passed on, normal service is not an alert', async () => {
+  assert.strictEqual((await withTrain(null).trainStatus(REF)).alert, null);
+  const c = ODPT.create({server: SRV, now: () => MON_0959, fetch: mockFetch([], {'odpt:TrainInformation': () => ({ok: true, status: 200, json: async () => [{...fixtures['odpt:TrainInformation'][0], 'odpt:trainInformationStatus': {ja: 'ダイヤ乱れ'}}]})})});
+  assert.strictEqual((await c.trainStatus(REF)).alert.status.ja, 'ダイヤ乱れ');
+});
 test('planned train: nothing is claimed without an exact, fresh match', async () => {
   assert.strictEqual((await withTrain({'odpt:trainNumber': 'OTHER'}).trainStatus(REF)).state, 'not-running');
   assert.strictEqual((await withTrain(null).trainStatus(REF)).state, 'unpublished');

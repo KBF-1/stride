@@ -1646,11 +1646,12 @@ async function showLive(j) {
     if (away > 60 * 60e3 || away < -3 * 3600e3) return set(k, 'Live: shown within an hour of departure. Scheduled time shown.');
     const r = await c.trainStatus({...s.odpt, depText: s.depText}).catch(e => ({state: 'error', error: e})); used = true;
     if (r.platform && TJ.j === j) $(`#tpBody [data-platform="${k}"]`).textContent = `Platform ${r.platform} (ODPT timetable)`;
-    if (r.state !== 'live') return set(k, 'Live: unavailable – ' + esc(r.state === 'error' ? odptErr(r.error) : r.state === 'stale' ? 'ODPT’s last update is out of date.'
+    const alert = r.alert ? `<div class="status alert"><b>${jaEn(r.alert.status)}</b><br>${jaEn(r.alert.text)}<br><small>Service alert from the operator${r.alert.date ? ' · ODPT ' + hhmm(r.alert.date) : ''}</small></div>` : '';
+    if (r.state !== 'live') return set(k, alert + 'Live: unavailable – ' + esc(r.state === 'error' ? odptErr(r.error) : r.state === 'stale' ? 'ODPT’s last update is out of date.'
       : r.state === 'unpublished' ? 'ODPT has no live trains for this line right now.' : 'this train isn’t in ODPT’s live list right now.') + ' Scheduled time shown.');
     const delay = r.delaySec == null ? 'delay not given' : r.delaySec >= 60 ? `<span class="late">+${Math.round(r.delaySec / 60)} min late</span>` : '<span class="ontime">On time</span>';
     const where = r.from && r.to ? ` · between ${jaEn(r.from)} and ${jaEn(r.to)}` : r.from ? ` · at or near ${jaEn(r.from)}` : '';
-    set(k, `<b>Live</b> ${delay}${where}${r.date ? ` · ODPT ${hhmm(r.date)}` : ''}${away < 0 && r.delaySec * 1000 + away > 0 ? '<br>It may not have left yet – check before taking the next one.' : ''}`);
+    set(k, alert + `<b>Live</b> ${delay}${where}${r.date ? ` · ODPT ${hhmm(r.date)}` : ''}${away < 0 && r.delaySec * 1000 + away > 0 ? '<br>It may not have left yet – check before taking the next one.' : ''}`);
   }));
   if (used && TJ.j === j && !$('#tpBody .odptCredit')) $('#tpBody').insertAdjacentHTML('beforeend', `<div class="odptCredit">${odptCredit()}</div>`);
 }

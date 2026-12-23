@@ -108,9 +108,12 @@ Google key, only the experimental Transit API source below can plan journeys.
   instead of a route.
 
 **Live status and missed trains:**
-- With the Transit API source, Tokyo Metro and Toei trains carry their real ODPT train number. Footpath uses it to show
-  that exact train's live delay and position, and its platform if ODPT's timetable lists one. Other trains, and all
+- With the Transit API source, trains taken from ODPT carry their real train number. Footpath uses it to show that
+  exact train's live delay and position, and its platform if ODPT's timetable lists one. Other trains, and all
   Google trains, say "Live: unavailable" and keep the scheduled time.
+- **Live trains, checked with a real key on 2026-12-23:** Toei (Asakusa, Mita, Shinjuku, Oedo, Arakawa) and Yokohama
+  Municipal Subway (Blue, Green). Tokyo Metro publishes timetables and service alerts, but no live trains.
+- If the operator reports a disruption, its alert is shown with the train.
 - Live data past its `dct:valid` time (or older than 5 minutes if none is given) is never shown.
 - **Missed it? Next train** plans again from that station and shows only trains that leave later, without buses.
 

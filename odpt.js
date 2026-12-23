@@ -158,19 +158,20 @@
     // One planned train, matched exactly by its ODPT railway + train number. Nothing is matched by guesswork.
     // platform: only if ODPT's timetable for that station lists this very train; live: only if fresh.
     async function trainStatus({railway, number, station, depText}) {
-      const [live, tt, rws] = await Promise.all([
-        liveTrains(railway).catch(e => ({error: e})), station ? stationTimetables(station).catch(() => null) : null,
+      const [live, info, tt, rws] = await Promise.all([
+        liveTrains(railway).catch(e => ({error: e})), trainInformation(operatorOf(railway)).catch(() => []), station ? stationTimetables(station).catch(() => null) : null,
         railways(operatorOf(railway)).catch(() => ({data: []}))]);
       const rw = rws.data.find(r => r.id === railway), name = id => id ? rw?.stations.find(s => s.id === id)?.title || {ja: idTail(id), en: null} : null;
       const platforms = new Set((tt?.data || []).flatMap(t => t['odpt:stationTimetableObject'] || [])
         .filter(x => x['odpt:trainNumber'] === number && x['odpt:departureTime'] === depText)
         .map(x => x['odpt:platformNumber'] || x['odpt:platformName']?.ja || null));
       const platform = platforms.size === 1 ? [...platforms][0] : null;      // weekday and holiday disagree: say nothing
-      if (live.error) return {state: 'error', error: live.error, platform};
+      const alert = info.find(i => i.railway === railway && i.status) || null;      // ODPT omits the status when service is normal
+      if (live.error) return {state: 'error', error: live.error, platform, alert};
       const hit = live.find(t => t.number === number);
-      if (!hit) return {state: live.length ? 'not-running' : 'unpublished', platform};
-      if (!fresh(hit)) return {state: 'stale', date: hit.date, platform};
-      return {state: 'live', delaySec: hit.delaySec, from: name(hit.from), to: name(hit.to), date: hit.date, platform};
+      if (!hit) return {state: live.length ? 'not-running' : 'unpublished', platform, alert};
+      if (!fresh(hit)) return {state: 'stale', date: hit.date, platform, alert};
+      return {state: 'live', delaySec: hit.delaySec, from: name(hit.from), to: name(hit.to), date: hit.date, platform, alert};
     }
 
     // Next departures at one station (one line), from the published timetable, optionally matched to live trains.
