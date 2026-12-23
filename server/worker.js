@@ -20,6 +20,7 @@ const TYPES = {
   'places/odpt:Station': [['lat', 'lon', 'radius'], 3600],
   'odpt:Operator': [[], 86400],
   'odpt:Railway': [['odpt:operator'], 86400],
+  'odpt:Station': [['odpt:railway'], 86400],
   'odpt:TrainType': [['odpt:operator'], 86400],
   'odpt:RailDirection': [[], 86400],
   'odpt:StationTimetable': [['odpt:station'], 3600],

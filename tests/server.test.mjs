@@ -19,6 +19,11 @@ test('adds the ODPT key on the server only', async () => {
   assert.strictEqual(r.status, 200); assert.strictEqual(r.headers.get('access-control-allow-origin'), SITE);
   assert.strictEqual(r.seen[0].url, 'https://api.odpt.org/api/v4/odpt:Train?odpt:railway=odpt.Railway%3AToei.Oedo&acl:consumerKey=' + KEY);
 });
+test('station positions are given for one line at a time, never the whole dataset', async () => {
+  const r = await run('/odpt/odpt:Station?odpt:railway=odpt.Railway:Toei.Oedo');
+  assert.strictEqual(r.status, 200); assert.match(r.seen[0].url, /odpt:Station\?odpt:railway=odpt\.Railway%3AToei\.Oedo&/);
+  assert.strictEqual((await run('/odpt/odpt:Station')).status, 400);
+});
 test('upstream errors are reduced to a code, even if they echo the key', async () => {
   const r = await run('/odpt/odpt:Operator', {status: 403, body: 'Invalid ' + KEY});
   assert.deepStrictEqual([r.status, r.text], [502, '{"error":"upstream_auth"}']);
