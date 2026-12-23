@@ -115,6 +115,12 @@ Google key, only the experimental Transit API source below can plan journeys.
 - **Live trains, checked with a real key on 2026-12-23:** Toei (Asakusa, Mita, Shinjuku, Oedo, Arakawa) and Yokohama
   Municipal Subway (Blue, Green). Tokyo Metro publishes timetables and service alerts, but no live trains.
 - If the operator reports a disruption, its alert is shown with the train.
+- **Live train on the map:** ODPT reports the station a train is at, or the two it is between, about every 30 seconds. It gives no
+  GPS position. The marker sits at that station, or halfway along a dashed line between the two, and its label says which.
+- **English names:** station, line and train names are shown in English with the Japanese beside them (Map labels › 日本語 shows
+  Japanese only). Sources: ODPT titles, then English printed in the timetable, then `names-en.json` from OpenStreetMap (© OpenStreetMap
+  contributors, ODbL; built with `tools/build-names.py`), and the operators' own names for train types and major lines (`names.js`).
+  A name without a published English form stays in Japanese. Service alerts are shown in the languages the operator publishes.
 - Live data past its `dct:valid` time (or older than 5 minutes if none is given) is never shown.
 - **Missed it? Next train** plans again from that station and shows only trains that leave later, without buses.
 
@@ -174,7 +180,7 @@ On **By train**, set **Source** to "Transit API (experimental, Japan)". It needs
 
 ## Tests
 
-- `node --test tests/odpt.test.js tests/trains.test.js tests/server.test.mjs` runs the ODPT, planner and server tests,
+- `node --test tests/odpt.test.js tests/trains.test.js tests/server.test.mjs tests/names.test.js` runs the ODPT, planner and server tests,
   using sample responses in ODPT's and Google's documented formats. The train tests include bus, ferry and
   walk-only rejection, missing times, and error handling.
 - `cd ios/FootpathKit && swift test` runs the native navigation engine tests (macOS with Xcode).

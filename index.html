@@ -18,6 +18,7 @@
 <script src="odpt.js"></script>
 <script src="trains.js"></script>
 <script src="ls8h.js"></script>
+<script src="names.js"></script>
 <style>
 :root{
   --bg:rgba(255,255,255,.82); --bg-solid:#fff; --fg:#111; --sub:#6e6e73; --line:rgba(60,60,67,.14);
@@ -85,6 +86,7 @@ body.navigating #heat{display:none}
 .grabzone{padding:4px 0;flex:none}
 .view{overflow-y:auto;-webkit-overflow-scrolling:touch;min-height:0;flex:1}
 #sheet.collapsed .collapsible{display:none}
+#sheet.peek #tpBody,#sheet.peek #vTrip .btns{display:none}
 .search{display:flex;align-items:center;gap:8px;background:var(--fill);border-radius:12px;padding:0 10px;height:42px}
 .search svg{width:18px;height:18px;color:var(--sub);flex:none}
 .search input{flex:1;min-width:0;border:0;background:none;outline:none;color:var(--fg);font:inherit;font-size:17px;-webkit-user-select:text;user-select:text}
@@ -170,6 +172,10 @@ h3{font-size:13px;font-weight:600;text-transform:uppercase;letter-spacing:.02em;
 .me .acc{position:absolute;left:50%;top:50%;border-radius:50%;background:rgba(10,132,255,.16);border:1.5px solid rgba(10,132,255,.45);transform:translate(-50%,-50%);pointer-events:none;display:none}
 .me.weak .dot{background:#7fb6f5}
 .pin{width:34px;height:44px}
+.trn{display:flex;flex-direction:column;align-items:center;pointer-events:none;z-index:3}
+.trn i{font-style:normal;width:36px;height:36px;border-radius:50%;background:var(--bg-solid);border:4px solid var(--accent);display:grid;place-items:center;font-size:18px;box-shadow:0 2px 8px rgba(0,0,0,.4)}
+.trn span{margin-top:4px;max-width:210px;padding:3px 9px;border-radius:10px;background:var(--bg-solid);color:var(--fg);font-size:12px;font-weight:600;text-align:center;box-shadow:0 1px 5px rgba(0,0,0,.3)}
+.stn{padding:3px 9px;border-radius:10px;background:var(--fg);color:var(--bg-solid);font-size:12px;font-weight:700;pointer-events:none}
 .poi{width:30px;height:30px;border-radius:50%;background:var(--bg-solid);border:2px solid var(--accent);display:grid;place-items:center;font-size:15px;box-shadow:0 2px 6px rgba(0,0,0,.3)}
 #toast{position:fixed;left:50%;top:calc(var(--safe-t) + 70px);transform:translate(-50%,-20px);opacity:0;z-index:30;padding:10px 16px;border-radius:14px;font-size:15px;font-weight:500;transition:.25s;pointer-events:none;max-width:88vw;text-align:center}
 #toast.show{opacity:1;transform:translate(-50%,0)}
@@ -501,7 +507,8 @@ function toast(msg, ms = 2600) {
 }
 function showView(id) {
   for (const v of document.querySelectorAll('.view')) v.classList.toggle('hidden', v.id !== id);
-  $('#sheet').classList.remove('collapsed');
+  if (id !== 'vTrip') clearTrainMap();
+  $('#sheet').classList.remove('collapsed', 'peek');
   $('#sheet').classList.toggle('hidden', false);
 }
 function sheetHeight() { return $('#sheet').getBoundingClientRect().height; }
@@ -509,6 +516,10 @@ function mapPadding() {
   const wide = innerWidth >= 700;
   return wide ? {top: 80, bottom: 80, left: 440, right: 80} : {top: 90, bottom: sheetHeight() + 30, left: 40, right: 70};
 }
+
+// For fitBounds only: MapLibre adds this to the padding an earlier easeTo left behind, and when both together are taller
+// than the screen it does nothing at all. So ask only for what is still missing.
+function fitPadding() { const left = map.getPadding(); return Object.fromEntries(Object.entries(mapPadding()).map(([k, v]) => [k, Math.max(0, v - (left[k] || 0))])); }
 
 const ARROW = a => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><g transform="rotate(${a} 12 12)"><path d="M12 21V5"/><path d="m6 11 6-6 6 6"/></g></svg>`;
 const ICONS = {
@@ -1033,7 +1044,7 @@ async function nearby(id) {
   if (places.length) {
     const b = new maplibregl.LngLatBounds(c, c); places.slice(0, 15).forEach(p => b.extend(p.ll));
     S.follow = false; updateFollowUI();
-    map.fitBounds(b, {padding: mapPadding(), maxZoom: 17, duration: 800});
+    map.fitBounds(b, {padding: fitPadding(), maxZoom: 17, duration: 800});
   }
 }
 
@@ -1225,7 +1236,7 @@ async function previewRoute() {
     showView('vRoute');
     const b = new maplibregl.LngLatBounds(r.coords[0], r.coords[0]); r.coords.forEach(c => b.extend(c));
     map.easeTo({pitch: 0, bearing: 0, duration: 250});
-    map.once('moveend', () => map.fitBounds(b, {padding: mapPadding(), maxZoom: 17.5, duration: 700}));
+    map.once('moveend', () => map.fitBounds(b, {padding: fitPadding(), maxZoom: 17.5, duration: 700}));
   } catch (e) {
     console.error(e); toast('Couldn’t find a walking route. Try again.');
   } finally { $('#pGoTxt').textContent = 'Walk'; }
@@ -1490,6 +1501,7 @@ function removeServer(status) {
 const odptBase = () => localStorage.odptBase === 'challenge' ? 'challenge' : 'standard';
 const odptClient = () => apiServer() ? ODPT.create({server: apiServer(), base: odptBase(), storage: localStorage}) : null;
 const jaEn = t => !t ? '' : t.en && t.en !== t.ja ? `${esc(t.en)} <span style="color:var(--sub)">${esc(t.ja)}</span>` : esc(t.ja || t.en || '');
+const hhmmss = d => d ? new Date(d).toLocaleTimeString(LANG, {hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Asia/Tokyo'}) : '';
 const hhmm = d => d ? new Date(d).toLocaleTimeString(LANG, {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo'}) : '';   // transit screens use Japan time throughout
 const odptErr = e => e?.kind === 'auth' ? 'ODPT refused the server’s key – check ODPT_KEY on the server.'
   : e?.kind === 'nokey' ? 'The ODPT key isn’t set on the server yet.' : e?.kind === 'origin' ? 'The Footpath server doesn’t allow this site (ALLOWED_ORIGINS).'
@@ -1543,7 +1555,22 @@ const TJ = {res: null, place: null, from: null, seq: 0};
 const tjTime = (d, tz) => d ? d.toLocaleTimeString(LANG, {hour: '2-digit', minute: '2-digit', ...(tz ? {timeZone: tz} : {})}) : '–';
 const tjDay = (d, tz) => { const f = x => x.toLocaleDateString(LANG, {day: 'numeric', month: 'short', ...(tz ? {timeZone: tz} : {})}); return d && f(d) !== f(new Date()) ? ` (${f(d)})` : ''; };
 const tjMin = s => s == null ? '' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.round(s % 3600 / 60) + ' min';
-const tjBadge = t => `<span class="badge" style="border-color:${esc(t.color || 'var(--sub)')}">${esc(t.short || t.line || t.vehicleName || 'Train')}</span>`;
+// English first, like station signs, with the Japanese beside it. Map labels › 日本語 shows Japanese only.
+const showEn = () => labelLang() !== 'ja';
+const nameOf = (ja, en) => showEn() && en ? en : ja || '';
+const nameBoth = (ja, en) => { const j = Names.embedded(ja)?.ja || ja || ''; return showEn() && en && Names.isJa(j) ? `${esc(en)} <span style="color:var(--sub);font-weight:400">${esc(j)}</span>` : esc(nameOf(ja, en)); };
+const tjLine = t => { const e = showEn() && t.en || {}; return e.train && (!e.line || e.train.startsWith(e.line)) ? e.train : e.line || t.line || ''; };
+const tjBadge = (t, trip) => {
+  const text = !t.en ? t.short || t.line || t.vehicleName || 'Train' : trip ? t.en.code || nameOf(t.short, t.en.type) : tjLine(t) || nameOf(t.short, t.en.type) || 'Train';
+  return text ? `<span class="badge" style="border-color:${esc(t.color || 'var(--sub)')}">${esc(text)}</span>` : '';
+};
+const tjTitle = s => {      // "[E] Oedo Line for Hikarigaoka", "[JS] Shonan-Shinjuku Line · Special Rapid for Odawara"
+  const e = showEn() && s.en || {}, line = tjLine(s), more = [e.train && e.train !== line ? e.train : '', e.code && s.short ? e.type || s.short : ''].filter(Boolean).join(' · ');
+  const dest = e.dest ? ` for ${esc(e.dest)}` : s.headsign ? ` toward ${esc(e.destJa || s.headsign)}` : '';
+  const loc = [s.line.replace(/（(?!内回り|外回り).*$/, ''), Names.embedded(s.headsign)?.ja || s.headsign].filter(Names.isJa).join(' ');
+  const ja = (e.line || e.dest) && loc ? `<div class="sm">${esc(loc)}</div>` : '';
+  return `<div>${tjBadge(s, true)}<b>${esc(line || s.short || tjVehicle(s))}</b>${more ? ' · ' + esc(more) : ''}${dest}</div>${ja}`;
+};
 const tjVehicle = t => ({SUBWAY: 'Subway', METRO_RAIL: 'Metro', TRAM: 'Tram', MONORAIL: 'Monorail', FUNICULAR: 'Funicular', HIGH_SPEED_TRAIN: 'High-speed train', LONG_DISTANCE_TRAIN: 'Long-distance train', COMMUTER_TRAIN: 'Commuter train'})[t.vehicle] || 'Train';
 $('#pTrain').onclick = () => openTrains();
 $('#tjWhen').onchange = () => {
@@ -1565,7 +1592,13 @@ function openTrains() {
   $('#tjSub').textContent = 'to ' + S.place.name + ' · trains & subways only';
   showView('vTrains'); searchTrains();
 }
-const tjPlanner = provider => provider === 'ls8h' ? Ls8h.create() : Trains.create({server: apiServer()});
+let namesFile = null;
+const loadNames = () => namesFile ||= fetch('names-en.json').then(r => r.ok ? r.json() : Promise.reject()).catch(() => { namesFile = null; return {}; }).then(Names.create);
+const tjPlanner = provider => provider !== 'ls8h' ? Trains.create({server: apiServer()}) : {async plan(from, to, when) {
+  const r = await Ls8h.create().plan(from, to, when);
+  try { await Names.enrich(r.journeys, {names: await loadNames(), odpt: odptClient(), near: [TJ.from, to].filter(Array.isArray)}); } catch (e) { console.warn('names', e); }   // then the Japanese names stay
+  return r;
+}};
 async function searchTrains() {
   if (!TJ.place) return;
   const seq = ++TJ.seq, mode = $('#tjWhen').value, t = $('#tjTime').value ? new Date($('#tjTime').value) : null;
@@ -1599,7 +1632,7 @@ function renderTrains() {
     const tz = j.timeZone, trains = j.segments.filter(s => s.kind === 'train');
     h += `<button class="tj" data-j="${i}"><div class="tt">${j.leave ? tjTime(j.leave, tz) + tjDay(j.leave, tz) : 'Time not given'} → ${j.arrive ? tjTime(j.arrive, tz) : 'time not given'}</div>
       <div class="sm">${j.leave && j.arrive ? tjMin((j.arrive - j.leave) / 1000) + ' · ' : ''}${j.transfers ? j.transfers + (j.transfers === 1 ? ' transfer' : ' transfers') : 'No transfers'} · ${j.walkMeters != null ? esc(dist(j.walkMeters)) : tjMin(j.walkSec)} walking${j.fare?.units ? ` · ${esc(j.fare.currencyCode || '')} ${esc(j.fare.units)}` : ''}</div>
-      <div class="chain">🚶 ${trains.map(t => `${tjBadge(t)}${esc(t.from)} ${esc(t.depText || tjTime(t.dep, tz))}`).join(' › ')} › 🚶</div></button>`;
+      <div class="chain">🚶 ${trains.map(t => `${tjBadge(t)}${esc(nameOf(t.from, t.en?.from))} ${esc(t.depText || tjTime(t.dep, tz))}`).join(' › ')} › 🚶</div></button>`;
   });
   const tzNote = journeys[0]?.timeZone && journeys[0].timeZone !== Intl.DateTimeFormat().resolvedOptions().timeZone ? ` Times are local time there (${esc(journeys[0].timeZone)}).` : '';
   if (journeys.length && TJ.res.provider === 'ls8h') h += `<div class="note">⚠︎ Experimental: unofficial Transit API (api.transit.ls8h.com), not an official operator service. Scheduled timetable times only – not live, no delays, no platforms. Accuracy is not guaranteed; check the operator’s official information before you travel.${hidden ? ` Hidden: ${esc(hidden)}.` : ''}${journeys.some(j => j.headwayBased) ? ' Some times are worst-case estimates from service frequency.' : ''} Times are Japan time.</div>`;
@@ -1615,29 +1648,29 @@ function openTrip(i) {
   $('#tpSub').textContent = `${j.transfers ? j.transfers + (j.transfers === 1 ? ' transfer' : ' transfers') : 'No transfers'} · to ${TJ.place.name}`;
   $('#tpBody').innerHTML = (TJ.res.missed ? `<div class="status">Next train after the ${esc(TJ.res.missed)} you missed${esc(tjDay(j.firstDep, tz))}. Scheduled times.</div>` : '') + j.segments.map((s, k) => {
     if (s.kind === 'walk') {
-      const what = s.role === 'start' ? `Walk to ${esc(s.toName || 'the station')}` : s.role === 'end' ? `Walk to ${esc(TJ.place.name)}` : `Transfer: walk from ${esc(s.fromName)} to ${esc(s.toName)}`;
+      const what = s.role === 'start' ? `Walk to ${nameBoth(s.toName, s.enTo) || 'the station'}` : s.role === 'end' ? `Walk to ${esc(TJ.place.name)}` : `Transfer: walk from ${nameBoth(s.fromName, s.enFrom)} to ${nameBoth(s.toName, s.enTo)}`;
       return `<div class="seg"><div class="ic">🚶</div><div>${what}</div><div class="sm">${tjMin(s.sec) || 'time not given'}${s.meters != null ? ' · ' + esc(dist(s.meters)) : ''}</div></div>`;
     }
     const wait = s.waitSec != null && s.waitSec >= 0 ? ` · ${tjMin(s.waitSec)} until departure after the previous train` : '';
-    return `<div class="seg"><div class="ic">🚆</div><div>${tjBadge(s)}<b>${esc(s.line || s.short || tjVehicle(s))}</b>${s.headsign ? ` toward ${esc(s.headsign)}` : ''}</div>
-      <div class="sm"><b style="color:var(--fg)">${esc(s.depText || tjTime(s.dep, tz))}</b> ${esc(s.from)} → <b style="color:var(--fg)">${esc(s.arrText || tjTime(s.arr, tz))}</b> ${esc(s.to)}</div>
+    return `<div class="seg"><div class="ic">🚆</div>${tjTitle(s)}
+      <div class="sm"><b style="color:var(--fg)">${esc(s.depText || tjTime(s.dep, tz))}</b> ${nameBoth(s.from, s.en?.from)} → <b style="color:var(--fg)">${esc(s.arrText || tjTime(s.arr, tz))}</b> ${nameBoth(s.to, s.en?.to)}</div>
       <div class="sm">${tjVehicle(s)}${s.stops != null ? ` · ${s.stops} ${s.stops === 1 ? 'stop' : 'stops'}` : ''}${s.headwaySec ? ` · about every ${Math.round(s.headwaySec / 60)} min` : ''}${s.trip ? ` · ${esc(s.trip)}` : ''}${s.agency ? ` · ${esc(s.agency)}` : ''}${wait}</div>
-      <div class="sm" data-live="${k}"></div>
+      <div class="sm" data-live="${k}">Checking live status…</div>
       <div class="sm" data-platform="${k}">Platform: not provided by ${TJ.res.provider === 'ls8h' ? 'the Transit API' : 'Google'}${s.headwayBased ? ' · times are worst-case from service frequency' : ''}</div>
       ${s.dep && (s.fromId || s.fromLL) ? `<div class="sm"><button class="btn" data-missed="${k}" style="height:34px;padding:0 14px;font-size:14px;margin-top:4px">Missed it? Next train</button></div>` : ''}</div>`;
-  }).join('') + (TJ.res.provider === 'ls8h' ? `<div class="note">⚠︎ Experimental, unofficial Transit API. Scheduled timetable times, not live. Check official operator information.</div>` : `<div class="note">Scheduled times from Google Maps transit data. Not live.</div>`);
+  }).join('') + (TJ.res.provider === 'ls8h' ? `<div class="note">⚠︎ Experimental, unofficial Transit API. Scheduled timetable times, not live. Check official operator information. English names: ODPT and OpenStreetMap.</div>` : `<div class="note">Scheduled times from Google Maps transit data. Not live.</div>`);
   const first = j.segments.find(s => s.kind === 'train');
   $('#tpWalk').textContent = first.fromLL ? `Walk to ${first.from || 'the station'}` : 'Station location not provided';
   $('#tpWalk').disabled = !first.fromLL;
   showView('vTrip');
   $('#tpBody').querySelectorAll('[data-missed]').forEach(b => b.onclick = () => missedTrain(j.segments[+b.dataset.missed], b));
-  clearInterval(TJ.timer); showLive(j);
-  TJ.timer = setInterval(() => { if ($('#vTrip').classList.contains('hidden') || TJ.j !== j) clearInterval(TJ.timer); else showLive(j); }, 30e3);
+  clearInterval(TJ.timer); clearTrainMap(); TJ.fitted = false; showLive(j);
+  TJ.timer = setInterval(() => { if ($('#vTrip').classList.contains('hidden') || TJ.j !== j) clearInterval(TJ.timer); else if (!document.hidden) showLive(j); }, 15e3);
 }
 // Live delay and position from ODPT, kept separate from the planned (scheduled) times above it.
 async function showLive(j) {
   const c = odptClient(), set = (k, html) => { const el = $(`#tpBody [data-live="${k}"]`); if (el && TJ.j === j) el.innerHTML = html; };
-  let used = false;
+  let used = j.segments.some(s => s.en?.odpt); const seen = [];
   await Promise.all(j.segments.map(async (s, k) => {
     if (s.kind !== 'train') return;
     if (!s.odpt) return set(k, 'Live: unavailable – this train can’t be matched exactly to ODPT. Scheduled time shown.');
@@ -1651,9 +1684,41 @@ async function showLive(j) {
       : r.state === 'unpublished' ? 'ODPT has no live trains for this line right now.' : 'this train isn’t in ODPT’s live list right now.') + ' Scheduled time shown.');
     const delay = r.delaySec == null ? 'delay not given' : r.delaySec >= 60 ? `<span class="late">+${Math.round(r.delaySec / 60)} min late</span>` : '<span class="ontime">On time</span>';
     const where = r.from && r.to ? ` · between ${jaEn(r.from)} and ${jaEn(r.to)}` : r.from ? ` · at or near ${jaEn(r.from)}` : '';
-    set(k, alert + `<b>Live</b> ${delay}${where}${r.date ? ` · ODPT ${hhmm(r.date)}` : ''}${away < 0 && r.delaySec * 1000 + away > 0 ? '<br>It may not have left yet – check before taking the next one.' : ''}`);
+    if (r.fromLL) seen.push({s, k, r});
+    set(k, alert + `<b>Live</b> ${delay}${where}${r.date ? ` · ODPT ${hhmmss(r.date)}` : ''}${r.fromLL ? `<br><button class="btn" data-onmap="${k}" style="height:34px;padding:0 14px;font-size:14px;margin-top:4px">📍 Show train on the map</button>` : ''}${away < 0 && r.delaySec * 1000 + away > 0 ? '<br>It may not have left yet – check before taking the next one.' : ''}`);
   }));
+  if (TJ.j === j && !$('#vTrip').classList.contains('hidden')) drawTrains(seen);
   if (used && TJ.j === j && !$('#tpBody .odptCredit')) $('#tpBody').insertAdjacentHTML('beforeend', `<div class="odptCredit">${odptCredit()}</div>`);
+}
+// Live trains on the map. ODPT says which station a train is at, or which two it is between – never a GPS position –
+// so the marker sits at that station, or halfway along a dashed line between the two, and its label says so.
+function clearTrainMap() {
+  if (!S.trainMarks?.length) return;
+  S.trainMarks.forEach(m => m.remove()); S.trainMarks = []; map.getSource('train')?.setData({type: 'FeatureCollection', features: []});
+}
+function drawTrains(list) {
+  clearTrainMap(); S.trainMarks = [];
+  document.querySelectorAll('#tpBody [data-onmap]').forEach(b => b.onclick = () => { $('#sheet').classList.add('peek'); $('#sheet').scrollTop = 0; fitTrains(list.filter(x => x.k === +b.dataset.onmap)); });
+  if (!list.length) return;
+  const mark = (cls, html, ll, anchor, offset) => { const el = document.createElement('div'); el.className = cls; el.innerHTML = html; S.trainMarks.push(new maplibregl.Marker({element: el, anchor, offset}).setLngLat(ll).addTo(map)); };
+  for (const {s, r} of list) {
+    const t = x => nameOf(x.ja, x.en), between = r.to && r.toLL;
+    if (r.stationLL) mark('stn', esc(nameOf(s.from, s.en?.from)), r.stationLL, 'bottom', [0, -8]);
+    mark('trn', `<i style="border-color:${esc(s.color || 'var(--accent)')}">🚆</i><span>${esc(tjLine(s))}<br>${between ? `between ${esc(t(r.from))} and ${esc(t(r.to))}` : r.to ? `left ${esc(t(r.from))} for ${esc(t(r.to))}` : `at or near ${esc(t(r.from))}`}</span>`,
+      between ? [(r.fromLL[0] + r.toLL[0]) / 2, (r.fromLL[1] + r.toLL[1]) / 2] : r.fromLL, 'top', [0, -18]);
+  }
+  const data = {type: 'FeatureCollection', features: list.filter(x => x.r.toLL).map(x => ({type: 'Feature', properties: {c: x.s.color || '#0a84ff'}, geometry: {type: 'LineString', coordinates: [x.r.fromLL, x.r.toLL]}}))};
+  try {
+    if (map.getSource('train')) map.getSource('train').setData(data);
+    else { map.addSource('train', {type: 'geojson', data}); map.addLayer({id: 'train-between', type: 'line', source: 'train', layout: {'line-cap': 'round'}, paint: {'line-color': ['get', 'c'], 'line-width': 5, 'line-dasharray': [0.2, 1.8]}}); }
+  } catch { /* the map style is still loading; the next refresh draws the line */ }
+  if (!TJ.fitted) { TJ.fitted = true; fitTrains(list.slice(0, 1)); }
+}
+function fitTrains(list) {
+  const pts = list.flatMap(({r}) => [r.fromLL, r.toLL, r.stationLL]).filter(Boolean); if (!pts.length) return;
+  if (S.pos && hav(S.pos, pts[0]) < 40000) pts.push(S.pos);
+  const b = pts.reduce((b, p) => b.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));
+  S.follow = false; updateFollowUI(); map.fitBounds(b, {padding: fitPadding(), maxZoom: 16, pitch: 0, bearing: 0, duration: 800});
 }
 // Missed train: plan again from that station with the same source, and keep only trains that leave later.
 async function missedTrain(s, btn) {
@@ -1664,11 +1729,12 @@ async function missedTrain(s, btn) {
     const r = await tjPlanner(provider).plan(provider === 'ls8h' ? s.fromId : s.fromLL, place.ll, {departAt: new Date(Math.max(Date.now(), +s.dep + 60e3)), lessWalking: $('#tjLess').checked});
     if (TJ.res !== res || $('#vTrip').classList.contains('hidden')) return;
     const journeys = Trains.nextAfter(r.journeys, s.dep);
-    if (!journeys.length) return fail('No later train found from ' + (s.from || 'this station') + '. Nothing is shown rather than guessing.');
-    TJ.res = {...r, journeys, missed: `${s.depText || tjTime(s.dep, s.timeZone)} ${s.line || 'train'} from ${s.from}`};
+    if (!journeys.length) return fail('No later train found from ' + (nameOf(s.from, s.en?.from) || 'this station') + '. Nothing is shown rather than guessing.');
+    TJ.res = {...r, journeys, missed: `${s.depText || tjTime(s.dep, s.timeZone)} ${tjLine(s) || 'train'} from ${nameOf(s.from, s.en?.from)}`};
     renderTrains(); openTrip(0);
   } catch (e) { fail('Couldn’t look up the next train: ' + (provider === 'ls8h' ? (e.kind === 'network' ? 'can’t reach the Transit API' : e.message) : gErr(e))); }
 }
+document.querySelector('#vTrip .tx').onclick = () => $('#sheet').classList.remove('peek');
 $('#tpBack').onclick = () => showView('vTrains');
 $('#tpWalk').onclick = () => {
   const t = TJ.j?.segments.find(s => s.kind === 'train'); if (!t?.fromLL) return;
@@ -1992,12 +2058,14 @@ function navUpdate() {
 }
 
 // map label language from OpenStreetMap name tags (falls back to the local name where no translation is mapped)
+// stations are labelled like their signs: English above the local name
+const SIGN_LABEL = ['case', ['all', ['in', ['get', 'class'], ['literal', ['railway', 'rail']]], ['has', 'name:en'], ['!=', ['get', 'name:en'], ['get', 'name']]], ['concat', ['get', 'name:en'], '\n', ['get', 'name']], ['get', 'name']];
 const labelLang = () => localStorage.labels || 'local';
 function applyLabels() {
   const lang = labelLang(); $('#labelSel').value = lang;
   for (const l of map.getStyle()?.layers || []) {
     if (l.type !== 'symbol' || !l.layout?.['text-field']) continue;
-    try { map.setLayoutProperty(l.id, 'text-field', lang === 'local' ? ['get', 'name'] : ['coalesce', ['get', 'name:' + lang], ['get', 'name']]); } catch {}
+    try { map.setLayoutProperty(l.id, 'text-field', lang === 'local' ? (l['source-layer'] === 'poi' ? SIGN_LABEL : ['get', 'name']) : ['coalesce', ['get', 'name:' + lang], ['get', 'name']]); } catch {}
   }
 }
 $('#labelSel').onchange = () => { localStorage.labels = $('#labelSel').value; applyLabels(); };
@@ -2060,7 +2128,7 @@ new ResizeObserver(placeControls).observe($('.fabs'));
 addEventListener('resize', placeControls);
 
 /* ---------------- sheet collapse ---------------- */
-$('#grab').onclick = () => { if (!$('#vHome').classList.contains('hidden')) $('#sheet').classList.toggle('collapsed'); };
+$('#grab').onclick = () => { if ($('#sheet').classList.contains('peek')) { $('#sheet').classList.remove('peek'); return; } if (!$('#vHome').classList.contains('hidden')) $('#sheet').classList.toggle('collapsed'); };
 map.on('dragstart', () => { if (!$('#vHome').classList.contains('hidden') && !$('#q').value && !S.activeCat) $('#sheet').classList.add('collapsed'); $('#q').blur(); });
 
 /* ---------------- boot ---------------- */

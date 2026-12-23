@@ -148,6 +148,13 @@ test('planned train: the operator’s service alert is passed on, normal service
   const c = ODPT.create({server: SRV, now: () => MON_0959, fetch: mockFetch([], {'odpt:TrainInformation': () => ({ok: true, status: 200, json: async () => [{...fixtures['odpt:TrainInformation'][0], 'odpt:trainInformationStatus': {ja: 'ダイヤ乱れ'}}]})})});
   assert.strictEqual((await c.trainStatus(REF)).alert.status.ja, 'ダイヤ乱れ');
 });
+test('planned train: positions are those of the reported stations, and absent when ODPT publishes none', async () => {
+  const at = geo => { const o = {'odpt:Train': () => ({ok: true, status: 200, json: async () => [{...fixtures['odpt:Train'][0], 'dct:valid': '2026-12-21T10:03:00+09:00', 'odpt:fromStation': ST, 'odpt:toStation': 'odpt.Station:TokyoMetro.Ginza.Asakusa'}]}),
+    'odpt:Station': () => ({ok: true, status: 200, json: async () => [{'owl:sameAs': ST, ...geo}]})}; return ODPT.create({server: SRV, now: () => MON_0959, fetch: mockFetch([], o)}).trainStatus(REF); };
+  const r = await at({'geo:lat': 35.659, 'geo:long': 139.7016});
+  assert.deepStrictEqual([r.state, r.fromLL, r.toLL], ['live', [139.7016, 35.659], null]);
+  assert.strictEqual((await at({'geo:lat': null, 'geo:long': null})).fromLL, null);
+});
 test('planned train: nothing is claimed without an exact, fresh match', async () => {
   assert.strictEqual((await withTrain({'odpt:trainNumber': 'OTHER'}).trainStatus(REF)).state, 'not-running');
   assert.strictEqual((await withTrain(null).trainStatus(REF)).state, 'unpublished');

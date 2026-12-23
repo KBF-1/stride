@@ -44,7 +44,7 @@
         segs.push({kind: 'train', vehicle: mode === 'subway' ? 'SUBWAY' : mode === 'tram' ? 'TRAM' : 'RAIL', vehicleName: l.trainType || '',
           line: l.routeName || '', short: l.trainType || '', color: l.color ? '#' + String(l.color).replace(/^#/, '') : null,
           agency: '', headsign: l.headsign || '', trip: '', from: (l.from && l.from.name) || '', to: (l.to && l.to.name) || '',
-          fromLL: null, toLL: null, fromId: (l.from && l.from.id) || null, odpt: odptRef(l), dep: toDate(d.date, l.departureSecs, tz), arr: toDate(d.date, l.arrivalSecs, tz),
+          fromLL: null, toLL: null, fromId: (l.from && l.from.id) || null, toId: (l.to && l.to.id) || null, odpt: odptRef(l), dep: toDate(d.date, l.departureSecs, tz), arr: toDate(d.date, l.arrivalSecs, tz),
           depText: clock(l.departureSecs), arrText: clock(l.arrivalSecs), timeZone: tz, stops: null, headwaySec: null,
           headwayBased: !!l.headwayBased, sec: l.arrivalSecs - l.departureSecs, meters: null});
       } else {

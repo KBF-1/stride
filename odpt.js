@@ -126,6 +126,10 @@
         color: /^#[0-9a-f]{6}$/i.test(r['odpt:color'] || '') ? r['odpt:color'] : null,
         stations: (r['odpt:stationOrder'] || []).map(x => ({id: x['odpt:station'], index: x['odpt:index'], title: title(x, 'odpt:stationTitle')}))
       })));
+    // Names and positions of one line's stations. Some operators publish no positions: then lat/lon are null.
+    const lineStations = railway => cached('ls:' + railway, 30 * DAY, async () =>
+      (await query('odpt:Station', {'odpt:railway': railway})).map(s => ({id: s['owl:sameAs'], title: title(s, 'odpt:stationTitle'),
+        lat: typeof s['geo:lat'] === 'number' ? s['geo:lat'] : null, lon: typeof s['geo:long'] === 'number' ? s['geo:long'] : null})));
     const trainTypes = operator => cached('tt:' + operator, 7 * DAY, async () =>
       (await query('odpt:TrainType', {'odpt:operator': operator})).map(t => ({id: t['owl:sameAs'], title: title(t, 'odpt:trainTypeTitle')})));
     const railDirections = () => cached('rd', 30 * DAY, async () =>
@@ -158,9 +162,10 @@
     // One planned train, matched exactly by its ODPT railway + train number. Nothing is matched by guesswork.
     // platform: only if ODPT's timetable for that station lists this very train; live: only if fresh.
     async function trainStatus({railway, number, station, depText}) {
-      const [live, info, tt, rws] = await Promise.all([
+      const [live, info, tt, rws, sts] = await Promise.all([
         liveTrains(railway).catch(e => ({error: e})), trainInformation(operatorOf(railway)).catch(() => []), station ? stationTimetables(station).catch(() => null) : null,
-        railways(operatorOf(railway)).catch(() => ({data: []}))]);
+        railways(operatorOf(railway)).catch(() => ({data: []})), lineStations(railway).catch(() => ({data: []}))]);
+      const spot = id => { const s = id && sts.data.find(x => x.id === id); return s && s.lat != null && s.lon != null ? [s.lon, s.lat] : null; };
       const rw = rws.data.find(r => r.id === railway), name = id => id ? rw?.stations.find(s => s.id === id)?.title || {ja: idTail(id), en: null} : null;
       const platforms = new Set((tt?.data || []).flatMap(t => t['odpt:stationTimetableObject'] || [])
         .filter(x => x['odpt:trainNumber'] === number && x['odpt:departureTime'] === depText)
@@ -171,7 +176,8 @@
       const hit = live.find(t => t.number === number);
       if (!hit) return {state: live.length ? 'not-running' : 'unpublished', platform, alert};
       if (!fresh(hit)) return {state: 'stale', date: hit.date, platform, alert};
-      return {state: 'live', delaySec: hit.delaySec, from: name(hit.from), to: name(hit.to), date: hit.date, platform, alert};
+      return {state: 'live', delaySec: hit.delaySec, from: name(hit.from), to: name(hit.to), date: hit.date, platform, alert,
+        fromLL: spot(hit.from), toLL: spot(hit.to), stationLL: spot(station)};     // where those stations are; ODPT gives no GPS position of the train
     }
 
     // Next departures at one station (one line), from the published timetable, optionally matched to live trains.
@@ -230,7 +236,7 @@
       };
     }
 
-    return {query, nearbyStations, railways, trainTypes, railDirections, stationTimetables, trainInformation, liveTrains, trainStatus, departures, base: baseUrl};
+    return {query, nearbyStations, railways, lineStations, trainTypes, railDirections, stationTimetables, trainInformation, liveTrains, trainStatus, departures, base: baseUrl};
   }
 
   const api = {create, OdptError, calendarsFor, serviceDay, timeToMin, jstParts, idTail, operatorOf, title};
