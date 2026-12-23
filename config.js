@@ -2,4 +2,4 @@
 // Example: window.FOOTPATH_SERVER = "https://footpath-api.YOUR-NAME.workers.dev";
 window.FOOTPATH_SERVER = "https://footpath-api.82swggrv7w.workers.dev";
 // Shown next to ODPT data. ODPT requires a public contact address for the app. Example: "footpath@example.com"
-window.FOOTPATH_CONTACT = "";
+window.FOOTPATH_CONTACT = "Footpath@gmail.com";
