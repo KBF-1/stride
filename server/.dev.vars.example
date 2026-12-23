@@ -1,0 +1,4 @@
+# Copy to server/.dev.vars for local use (git ignores that file). Never commit real keys.
+ODPT_KEY=
+ODPT_CHALLENGE_KEY=
+GOOGLE_ROUTES_KEY=

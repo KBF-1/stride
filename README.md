@@ -19,8 +19,8 @@ Footpath comes in two forms that share the same code:
 | Search | Photon (Komoot) | No |
 | Nearby places, shade/trees, fountains, station exits | Overpass API (OpenStreetMap) | No |
 | Weather and heat warnings | Open-Meteo | No |
-| **Japan train timetables, platforms, live delays, service status** | **ODPT (Open Data for Public Transportation)** | **Yes, your own free key** (optional) |
-| **Train journey planning (trains, subways, transfers)** | **Google Routes API** (`computeRoutes`, transit) | **Yes, your own Google Cloud key with billing** (optional) |
+| **Japan train timetables, platforms, live delays, service status** | **ODPT (Open Data for Public Transportation)** | **Yes: `ODPT_KEY` on the server** (optional) |
+| **Train journey planning (trains, subways, transfers)** | **Google Routes API** (`computeRoutes`, transit) | **Yes: `GOOGLE_ROUTES_KEY` on the server, with billing** (optional) |
 
 The community servers are free and have fair-use limits, so they can sometimes be slow or busy.
 
@@ -28,16 +28,38 @@ The community servers are free and have fair-use limits, so they can sometimes b
 
 Footpath shows Japanese train data only from ODPT. Without a key it shows **no** train times, so nothing is ever guessed.
 
-1. Register as a developer at **https://developer.odpt.org/**. It's free, but approval can take a few days.
-2. Once approved, copy your **consumer key** (`acl:consumerKey`) from the developer site.
-3. In Footpath, open **map layers → 🚆 Japan transit data (ODPT)**, paste the key, choose the API, and tap **Test & save**.
-   - **Standard** (`api.odpt.org`): Tokyo Metro, Toei and the other operators in the public ODPT API.
-   - **Challenge** (`api-challenge.odpt.org`): extra operators published for the ODPT Challenge. It needs that
-     programme's own key.
-4. On the home screen, tap **🚆 Departures**, or say "next train" to the voice assistant.
+1. Register at **https://developer.odpt.org/signup**. It's free; ODPT says to allow two business days. Its office is
+   closed at weekends, on Japanese holidays, and from Dec 27 to Jan 4.
+2. Set up the server below and add the key there as `ODPT_KEY`.
+3. Tell the app the server's address: put it in `config.js` as `FOOTPATH_SERVER`, or enter it on one device under
+   **map layers → 🚆 Japan transit data (ODPT)**. The address isn't secret.
+4. ODPT requires a public contact address in the app. Put it in `config.js` as `FOOTPATH_CONTACT`. It will be
+   visible to everyone, so use one you're happy to publish.
 
-The key is stored only in this browser or app (localStorage) and sent only to ODPT. **Never commit it to this
-repository.** The repository is public. Remove the key in the same screen with **Remove key**.
+## API server (holds the keys)
+
+GitHub Pages can't keep secrets, so `server/` is a small Cloudflare Worker that adds the keys and calls ODPT and Google.
+
+**Deploy:** in the Cloudflare dashboard choose **Workers & Pages → Create → Import a repository**, pick this
+repository, name it `footpath-api`, and set the root directory to `server`. From a computer: `cd server && npx wrangler deploy`.
+
+**Add the keys:** open the Worker → **Settings → Variables and Secrets → Add**, type **Secret**:
+
+| Name | Needed for |
+|---|---|
+| `ODPT_KEY` | Departures, live delays and positions, service status |
+| `ODPT_CHALLENGE_KEY` | Optional: the ODPT Challenge API |
+| `GOOGLE_ROUTES_KEY` | Optional: Google train journeys |
+
+`ALLOWED_ORIGINS` in `server/wrangler.toml` is not secret. It lists the sites whose pages may use the server.
+`https://….workers.dev/health` shows which keys are set (true/false only).
+
+**Run locally:** copy `server/.dev.vars.example` to `server/.dev.vars` (ignored by git), fill it in, then
+`node --env-file=server/.dev.vars server/node.mjs`. Add `ALLOWED_ORIGINS=http://localhost:8765` for local testing.
+
+**Never put a key in the app, `config.js`, `wrangler.toml` or this repository.** ODPT's terms forbid disclosing it.
+The server passes on rail data only, refuses bus data, and limits requests per visitor. The origin check stops other
+websites, not a determined script, so also set a daily quota on the Google key.
 
 **What you get, where the operator publishes it in ODPT:**
 - Stations within 1 km, with English and Japanese names, station numbers and official line colours
@@ -65,22 +87,16 @@ repository.** The repository is public. Remove the key in the same screen with *
 ## Train journeys (Google Routes API): setup
 
 Footpath plans journeys **by train, subway and tram only**, with walking to, between and from stations. Without a
-Google key there is no journey planning at all; walking routes and ODPT departures work without it.
+Google key, only the experimental Transit API source below can plan journeys.
 
 1. Go to **https://console.cloud.google.com/** and create a project (or use one you have).
 2. Add a **billing account** to the project. Google requires this for the Routes API, even within the free monthly
    usage. Transit requests are billed per request after that; check Google's current pricing page.
 3. Under **APIs & Services → Library**, enable **Routes API**.
-4. Under **APIs & Services → Credentials**, create an **API key**, then restrict it:
-   - **Application restriction → Websites:** `https://kbf-1.github.io/*` (the iPhone app loads the same site, so one
-     key works for both).
-   - **API restriction:** Routes API only.
-5. In Footpath, open **map layers → 🚆 Train journeys (Google Routes API)**, paste the key, and tap **Test & save**.
-   Footpath sends one real transit request to check it.
+4. Under **APIs & Services → Credentials**, create an **API key** and restrict it to the **Routes API** only. Don't add a
+   website restriction: the server uses the key, not the website. Set a daily quota for the Routes API.
+5. Add it to the server as the secret `GOOGLE_ROUTES_KEY` (see "API server" above).
 6. Open any place and tap **🚆 By train**.
-
-The key is stored only on your device (localStorage) and sent only to `routes.googleapis.com`. **Never commit it to
-this public repository.** The website restriction stops other sites from using it if it leaks.
 
 **How routes are checked:**
 - Footpath asks Google for `TRAIN`, `SUBWAY` and `LIGHT_RAIL`. Google treats that only as a preference and can
@@ -90,6 +106,13 @@ this public repository.** The website restriction stops other sites from using i
   high-speed and long-distance trains, subway, metro, monorail, tram, funicular.
 - The list says how many routes were hidden and why. If every route Google returned used a bus, Footpath shows that
   instead of a route.
+
+**Live status and missed trains:**
+- With the Transit API source, Tokyo Metro and Toei trains carry their real ODPT train number. Footpath uses it to show
+  that exact train's live delay and position, and its platform if ODPT's timetable lists one. Other trains, and all
+  Google trains, say "Live: unavailable" and keep the scheduled time.
+- Live data past its `dct:valid` time (or older than 5 minutes if none is given) is never shown.
+- **Missed it? Next train** plans again from that station and shows only trains that leave later, without buses.
 
 **What you see:** leave and arrive times, the number of transfers, and walking distance. Each train shows line,
 direction, departure and arrival stations and times, number of stops, roughly how often it runs, and the operator.
@@ -106,7 +129,7 @@ to the first station.
   routes in Japan, even when the Google Maps app shows them. It hasn't been checked with a real key whether the Routes
   API behaves the same. If Google returns nothing, Footpath says so plainly ("Google found no public transport
   route…") and invents no alternative.
-- ODPT stays optional and separate. If an ODPT key is saved, the train list also offers "Live departures near me
+- ODPT stays optional and separate. If a server is set, the train list also offers "Live departures near me
   (ODPT)".
 
 ## Experimental: Transit API (api.transit.ls8h.com)
@@ -147,7 +170,7 @@ On **By train**, set **Source** to "Transit API (experimental, Japan)". It needs
 
 ## Tests
 
-- `node --test tests/odpt.test.js tests/trains.test.js` runs the ODPT client and train journey planner unit tests,
+- `node --test tests/odpt.test.js tests/trains.test.js tests/server.test.mjs` runs the ODPT, planner and server tests,
   using sample responses in ODPT's and Google's documented formats. The train tests include bus, ferry and
   walk-only rejection, missing times, and error handling.
 - `cd ios/FootpathKit && swift test` runs the native navigation engine tests (macOS with Xcode).

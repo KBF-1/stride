@@ -14,6 +14,7 @@
 <title>Footpath</title>
 <link rel="stylesheet" href="maplibre-gl.css">
 <script src="maplibre-gl.js"></script>
+<script src="config.js"></script>
 <script src="odpt.js"></script>
 <script src="trains.js"></script>
 <script src="ls8h.js"></script>
@@ -102,7 +103,7 @@ body.navigating #heat{display:none}
 .tj .tt{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}.tj .sm{font-size:13px;color:var(--sub);margin-top:3px}
 .tj .chain{margin-top:6px;display:flex;flex-wrap:wrap;gap:4px;align-items:center;font-size:13px;color:var(--sub)}
 .seg{display:grid;grid-template-columns:26px 1fr;gap:2px 10px;padding:9px 2px;border-top:1px solid var(--line);font-size:15px}
-.seg .ic{text-align:center}.seg .sm{grid-column:2;font-size:13px;color:var(--sub)}
+.seg .late{color:var(--danger);font-weight:600}.seg .ontime{color:var(--ok);font-weight:600}.seg .ic{text-align:center}.seg .sm{grid-column:2;font-size:13px;color:var(--sub)}
 .status.alert{background:rgba(255,159,10,.18)}
 .xbtn{width:22px;height:22px;border-radius:50%;background:var(--sub);color:var(--bg-solid);font-size:14px;font-weight:700;line-height:22px;text-align:center;flex:none}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:12px 0 4px;scrollbar-width:none}
@@ -309,9 +310,9 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
   <!-- TRAIN JOURNEYS: GOOGLE KEY -->
   <div id="vTrainKey" class="view hidden">
     <div class="head"><div class="tx"><p class="title">Train journeys</p><div class="subt">Google Routes API · trains &amp; subways only</div></div><button class="close" data-close>✕</button></div>
-    <div class="note">Journey plans by train, subway and tram come from the Google Routes API using your own API key. In Google Cloud: enable the <b>Routes API</b> (billing account required), create an API key, restrict it to the website <b>https://kbf-1.github.io/*</b> and to the Routes API, then paste it here. It is stored only on this device and sent only to Google.</div>
-    <label class="field"><span>Google API key</span><input id="gKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
-    <div class="btns"><button class="btn primary" id="gSave">Test &amp; save</button><button class="btn" id="gRemove">Remove key</button></div>
+    <div class="note">Journey plans by train, subway and tram come from the Google Routes API through your Footpath server. The Google key is set on the server as <b>GOOGLE_ROUTES_KEY</b>. Never enter a key here.</div>
+    <label class="field"><span>Footpath server address</span><input id="gSrv" type="url" inputmode="url" placeholder="https://footpath-api.….workers.dev" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <div class="btns"><button class="btn primary" id="gSave">Test &amp; save</button><button class="btn" id="gRemove">Remove</button></div>
     <div class="note" id="gStatus"></div>
     <div class="btns"><a class="btn" href="https://console.cloud.google.com/google/maps-apis/api-list" target="_blank" rel="noopener" style="text-decoration:none">Google Cloud console ↗</a></div>
   </div>
@@ -336,10 +337,10 @@ body.navigating .maplibregl-ctrl-top-left{display:none}
   <!-- JAPAN TRANSIT: ODPT KEY -->
   <div id="vTransit" class="view hidden">
     <div class="head"><div class="tx"><p class="title">Japan transit data</p><div class="subt">ODPT · Open Data for Public Transportation</div></div><button class="close" data-close>✕</button></div>
-    <div class="note">Timetables, platforms, live delays and service alerts come from ODPT using your own free developer key. Register at developer.odpt.org (approval can take a few days), then paste your consumer key here. It is stored only on this device and sent only to ODPT.</div>
-    <label class="field"><span>Consumer key (acl:consumerKey)</span><input id="odptKey" type="password" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
+    <div class="note">Timetables, platforms, live delays, train positions and service alerts come from ODPT through your Footpath server. The ODPT key is set on the server as <b>ODPT_KEY</b>. Never enter a key here.</div>
+    <label class="field"><span>Footpath server address</span><input id="odptSrv" type="url" inputmode="url" placeholder="https://footpath-api.….workers.dev" autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false"></label>
     <div class="toggleRow"><span>API</span><select id="odptBase" style="font:inherit;border:0;background:none;color:var(--accent);font-weight:600"><option value="standard">Standard (api.odpt.org)</option><option value="challenge">Challenge (api-challenge.odpt.org)</option></select></div>
-    <div class="btns"><button class="btn primary" id="odptSave">Test &amp; save</button><button class="btn" id="odptRemove">Remove key</button></div>
+    <div class="btns"><button class="btn primary" id="odptSave">Test &amp; save</button><button class="btn" id="odptRemove">Remove</button></div>
     <div class="note" id="odptStatus"></div>
     <div class="btns"><a class="btn" href="https://developer.odpt.org/" target="_blank" rel="noopener" style="text-decoration:none">Get a key ↗</a></div>
   </div>
@@ -1464,78 +1465,83 @@ window.FootpathWeb = {
 };
 
 /* ---------------- Japan transit (ODPT) ---------------- */
-const odptCfg = () => ({key: localStorage.odptKey || '', base: localStorage.odptBase || 'standard'});
-const odptClient = () => odptCfg().key ? ODPT.create({key: odptCfg().key, base: odptCfg().base, storage: localStorage}) : null;
+// API keys live only on the Footpath server (server/). The app knows just its address: config.js, or one entered in the app.
+const cleanServer = v => { try { const u = new URL(String(v).trim()); return u.protocol === 'https:' || u.hostname === 'localhost' ? u.origin : ''; } catch { return ''; } };
+const apiServer = () => cleanServer(localStorage.apiServer || window.FOOTPATH_SERVER || '');
+const oldKeyNote = () => localStorage.odptKey || localStorage.gRoutesKey ? ' An API key from an older version is still on this device. It is no longer used – tap Remove to delete it.' : '';
+async function saveServer(input, status, verify) {
+  const url = cleanServer($(input).value);
+  if (!url) { $(status).textContent = 'Enter the server’s https:// address (not an API key).'; return; }
+  $(status).textContent = 'Checking the server…';
+  try {
+    const h = await fetch(url + '/health', {signal: AbortSignal.timeout(12000)}).then(r => r.json());
+    if (h?.service !== 'footpath') throw 0;
+  } catch { $(status).textContent = '✗ Not saved. No Footpath server answered at that address.'; return; }
+  localStorage.apiServer = url;
+  $(status).textContent = 'Server found and saved. ' + await verify(url);
+  renderTransitNote(); renderTrainNote();
+}
+function removeServer(status) {
+  for (const k of ['apiServer', 'odptKey', 'gRoutesKey']) delete localStorage[k];
+  Object.keys(localStorage).filter(k => k.startsWith('odpt:')).forEach(k => localStorage.removeItem(k));
+  $(status).textContent = 'Server address, any old keys and saved timetables removed from this device.' + (apiServer() ? ' The app’s built-in server address still applies.' : '');
+  renderTransitNote(); renderTrainNote();
+}
+const odptBase = () => localStorage.odptBase === 'challenge' ? 'challenge' : 'standard';
+const odptClient = () => apiServer() ? ODPT.create({server: apiServer(), base: odptBase(), storage: localStorage}) : null;
 const jaEn = t => !t ? '' : t.en && t.en !== t.ja ? `${esc(t.en)} <span style="color:var(--sub)">${esc(t.ja)}</span>` : esc(t.ja || t.en || '');
 const hhmm = d => d ? new Date(d).toLocaleTimeString(LANG, {hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Tokyo'}) : '';   // transit screens use Japan time throughout
-const odptErr = e => e?.kind === 'auth' ? 'ODPT refused the key – check it under map layers › Japan transit data.'
-  : e?.kind === 'network' ? 'Can’t reach ODPT right now (no connection?).' : e?.kind === 'rate' ? 'ODPT rate limit – try again in a minute.' : (e?.message || 'ODPT error');
+const odptErr = e => e?.kind === 'auth' ? 'ODPT refused the server’s key – check ODPT_KEY on the server.'
+  : e?.kind === 'nokey' ? 'The ODPT key isn’t set on the server yet.' : e?.kind === 'origin' ? 'The Footpath server doesn’t allow this site (ALLOWED_ORIGINS).'
+  : e?.kind === 'network' ? 'Can’t reach the Footpath server right now (no connection?).' : e?.kind === 'rate' ? 'Too many requests – try again in a minute.' : (e?.message || 'ODPT error');
+// Notice required by ODPT's developer guideline 3.1. Set FOOTPATH_CONTACT in config.js.
+const odptCredit = () => `<div class="note">The source of the public transportation data is the Public Transportation Open Data Center (ODPT). It is based on data from the operators; accuracy and integrity are not guaranteed. Please don’t contact the operators about this app.${window.FOOTPATH_CONTACT ? ' Questions about the app: ' + esc(window.FOOTPATH_CONTACT) : ''}</div>`;
 function renderTransitNote() {
-  const c = odptCfg();
-  $('#transitNote').textContent = c.key ? `ODPT key saved (${c.base === 'challenge' ? 'Challenge API' : 'standard API'}). Tap “🚆 Departures” on the home screen.`
-    : 'No ODPT key yet: train timetables, delays, platforms and service alerts are unavailable. Crowding, closures and indoor station maps are not in ODPT.';
+  $('#transitNote').textContent = (apiServer() ? 'Server set. Tap “🚆 Departures” on the home screen.'
+    : 'No Footpath server set: ODPT timetables, delays, train positions and service alerts are unavailable.') + oldKeyNote();
 }
 renderTransitNote();
 $('#transitBtn').onclick = () => { $('#mapPicker').classList.add('hidden'); openTransitSetup(); };
 function openTransitSetup(msg) {
-  const c = odptCfg(); $('#odptKey').value = c.key; $('#odptBase').value = c.base;
-  $('#odptStatus').textContent = msg || (c.key ? 'A key is saved on this device.' : 'No key saved – Japan transit data is unavailable until you add one.');
+  $('#odptSrv').value = apiServer(); $('#odptBase').value = odptBase();
+  $('#odptStatus').textContent = (msg || (apiServer() ? 'A server is set.' : 'No server set – Japan transit data is unavailable until you add one.')) + oldKeyNote();
   showView('vTransit');
 }
-$('#odptSave').onclick = async () => {
-  const key = $('#odptKey').value.trim(), base = $('#odptBase').value;
-  if (!key) { $('#odptStatus').textContent = 'Paste your consumer key first.'; return; }
-  $('#odptStatus').textContent = 'Checking the key with ODPT…';
-  try {
-    const ops = await ODPT.create({key, base}).query('odpt:Operator');
-    localStorage.odptKey = key; localStorage.odptBase = base;
-    $('#odptStatus').textContent = `✓ Key works – ODPT returned ${ops.length} operators. Saved on this device.`;
-  } catch (e) {
-    if (e.kind === 'network') { localStorage.odptKey = key; localStorage.odptBase = base; $('#odptStatus').textContent = 'Saved, but not verified: ' + odptErr(e); }
-    else $('#odptStatus').textContent = '✗ Not saved. ' + odptErr(e);
-  }
-  renderTransitNote();
-};
-$('#odptRemove').onclick = () => {
-  delete localStorage.odptKey; Object.keys(localStorage).filter(k => k.startsWith('odpt:')).forEach(k => localStorage.removeItem(k));
-  $('#odptKey').value = ''; $('#odptStatus').textContent = 'Key and saved timetables removed from this device.'; renderTransitNote();
-};
+$('#odptSave').onclick = () => saveServer('#odptSrv', '#odptStatus', async server => {
+  const base = $('#odptBase').value; localStorage.odptBase = base;
+  try { const ops = await ODPT.create({server, base}).query('odpt:Operator'); return `✓ ODPT works – it returned ${ops.length} operators.`; }
+  catch (e) { return '⚠︎ ODPT is not working yet: ' + odptErr(e); }
+});
+$('#odptRemove').onclick = () => { removeServer('#odptStatus'); $('#odptSrv').value = apiServer(); };
 
 /* ---------------- Train journeys (Google Routes API, trains & subways only) ---------------- */
-const gKey = () => localStorage.gRoutesKey || '';
-const gErr = e => e?.kind === 'auth' ? 'Google says the API key is not valid – check it under map layers › Train journeys.'
-  : e?.kind === 'denied' ? 'Google refused the request: ' + (e.message || '') + ' (Is the Routes API enabled with billing, and is the key allowed for this website?)'
-  : e?.kind === 'network' ? 'Can’t reach Google right now (no connection?).' : e?.kind === 'rate' ? 'Google rate limit – try again in a minute.'
-  : 'Google error: ' + (e?.message || 'unknown');
+const gErr = e => e?.kind === 'auth' ? 'Google says the server’s key is not valid – check GOOGLE_ROUTES_KEY on the server.'
+  : e?.kind === 'nokey' ? 'The Google key isn’t set on the server. Choose another source above, or add GOOGLE_ROUTES_KEY.'
+  : e?.kind === 'denied' ? 'Google refused the request. (Is the Routes API enabled with billing? The key must not be limited to a website, because the server uses it.)'
+  : e?.kind === 'origin' ? 'The Footpath server doesn’t allow this site (ALLOWED_ORIGINS).'
+  : e?.kind === 'network' ? 'Can’t reach the Footpath server right now (no connection?).' : e?.kind === 'rate' ? 'Too many requests – try again in a minute.'
+  : 'Google isn’t answering properly right now.';
 function renderTrainNote() {
-  $('#trainKeyNote').textContent = gKey() ? 'Google key saved. Open a place and tap “🚆 By train”. Routes with buses are never shown.'
-    : 'No Google key yet: train journey planning is unavailable. Walking routes and ODPT departures work without it.';
+  $('#trainKeyNote').textContent = apiServer() ? 'Server set. Open a place and tap “🚆 By train”. Routes with buses are never shown.'
+    : 'No Footpath server set: Google train journeys are unavailable. The experimental Japan source works without it.';
 }
 renderTrainNote();
 $('#trainKeyBtn').onclick = () => { $('#mapPicker').classList.add('hidden'); openTrainKey(); };
 function openTrainKey(msg) {
-  $('#gKey').value = gKey();
-  $('#gStatus').textContent = msg || (gKey() ? 'A key is saved on this device.' : 'No key saved – train journeys are unavailable until you add one.');
+  $('#gSrv').value = apiServer();
+  $('#gStatus').textContent = (msg || (apiServer() ? 'A server is set.' : 'No server set – Google train journeys are unavailable until you add one.')) + oldKeyNote();
   showView('vTrainKey');
 }
-$('#gSave').onclick = async () => {
-  const key = $('#gKey').value.trim();
-  if (!key) { $('#gStatus').textContent = 'Paste your API key first.'; return; }
-  $('#gStatus').textContent = 'Checking the key with Google…';
+$('#gSave').onclick = () => saveServer('#gSrv', '#gStatus', async server => {
   const from = S.pos || [139.7016, 35.6580], to = S.pos ? [S.pos[0] + 0.02, S.pos[1]] : [139.7671, 35.6812];
-  try {
-    await Trains.create({key}).plan(from, to);
-    localStorage.gRoutesKey = key; $('#gStatus').textContent = '✓ Key works – Google answered a transit request. Saved on this device.';
-  } catch (e) {
-    if (e.kind === 'network') { localStorage.gRoutesKey = key; $('#gStatus').textContent = 'Saved, but not verified: ' + gErr(e); }
-    else $('#gStatus').textContent = '✗ Not saved. ' + gErr(e);
-  }
-  renderTrainNote();
-};
-$('#gRemove').onclick = () => { delete localStorage.gRoutesKey; $('#gKey').value = ''; $('#gStatus').textContent = 'Key removed from this device.'; renderTrainNote(); };
+  try { await Trains.create({server}).plan(from, to); return '✓ Google answered a transit request.'; }
+  catch (e) { return '⚠︎ Google is not working yet: ' + gErr(e); }
+});
+$('#gRemove').onclick = () => { removeServer('#gStatus'); $('#gSrv').value = apiServer(); };
 
 const TJ = {res: null, place: null, from: null, seq: 0};
 const tjTime = (d, tz) => d ? d.toLocaleTimeString(LANG, {hour: '2-digit', minute: '2-digit', ...(tz ? {timeZone: tz} : {})}) : '–';
+const tjDay = (d, tz) => { const f = x => x.toLocaleDateString(LANG, {day: 'numeric', month: 'short', ...(tz ? {timeZone: tz} : {})}); return d && f(d) !== f(new Date()) ? ` (${f(d)})` : ''; };
 const tjMin = s => s == null ? '' : s < 3600 ? Math.round(s / 60) + ' min' : Math.floor(s / 3600) + ' h ' + Math.round(s % 3600 / 60) + ' min';
 const tjBadge = t => `<span class="badge" style="border-color:${esc(t.color || 'var(--sub)')}">${esc(t.short || t.line || t.vehicleName || 'Train')}</span>`;
 const tjVehicle = t => ({SUBWAY: 'Subway', METRO_RAIL: 'Metro', TRAM: 'Tram', MONORAIL: 'Monorail', FUNICULAR: 'Funicular', HIGH_SPEED_TRAIN: 'High-speed train', LONG_DISTANCE_TRAIN: 'Long-distance train', COMMUTER_TRAIN: 'Commuter train'})[t.vehicle] || 'Train';
@@ -1548,10 +1554,10 @@ $('#tjWhen').onchange = () => {
 $('#tjTime').onchange = () => searchTrains();
 $('#tjLess').onchange = () => searchTrains();
 const tjProv = () => localStorage.trainProvider === 'ls8h' ? 'ls8h' : 'google';
-$('#tjProv').onchange = () => { localStorage.trainProvider = $('#tjProv').value; if (tjProv() === 'google' && !gKey()) return openTrains(); searchTrains(); };
+$('#tjProv').onchange = () => { localStorage.trainProvider = $('#tjProv').value; if (tjProv() === 'google' && !apiServer()) return openTrains(); searchTrains(); };
 function openTrains() {
   $('#tjProv').value = tjProv();
-  if (tjProv() === 'google' && !gKey()) { openTrainKey('Add a Google API key to plan train journeys. Without it Footpath shows no train routes rather than guessing.'); return; }
+  if (tjProv() === 'google' && !apiServer()) { openTrainKey('Google train journeys need the Footpath server. Without it Footpath shows no train routes rather than guessing.'); return; }
   if (!S.place) return;
   if (!S.pos) { toast('Waiting for your GPS location…'); return; }
   if (S.nav) { toast('End navigation to plan a train journey'); return; }
@@ -1559,6 +1565,7 @@ function openTrains() {
   $('#tjSub').textContent = 'to ' + S.place.name + ' · trains & subways only';
   showView('vTrains'); searchTrains();
 }
+const tjPlanner = provider => provider === 'ls8h' ? Ls8h.create() : Trains.create({server: apiServer()});
 async function searchTrains() {
   if (!TJ.place) return;
   const seq = ++TJ.seq, mode = $('#tjWhen').value, t = $('#tjTime').value ? new Date($('#tjTime').value) : null;
@@ -1566,12 +1573,12 @@ async function searchTrains() {
   if (mode === 'depart' && t) when.departAt = t; else if (mode === 'arrive' && t) when.arriveBy = t;
   $('#tjBody').innerHTML = '<div class="spinner"></div>';
   try {
-    const res = tjProv() === 'ls8h' ? await Ls8h.create().plan(TJ.from, TJ.place.ll, when) : await Trains.create({key: gKey()}).plan(TJ.from, TJ.place.ll, when);
+    const res = await tjPlanner(tjProv()).plan(TJ.from, TJ.place.ll, when);
     if (seq !== TJ.seq) return;
     TJ.res = res; renderTrains();
   } catch (e) {
     if (seq !== TJ.seq) return;
-    $('#tjBody').innerHTML = `<div class="status alert">${esc(tjProv() === 'ls8h' ? 'Transit API (experimental) unavailable: ' + (e.kind === 'network' ? 'can’t reach it (no connection?)' : e.message) + '. No train routes are shown rather than guessing.' : gErr(e))}</div>` + (e.kind === 'auth' || e.kind === 'denied' ? '<div class="btns"><button class="btn" id="tjFix">Check key</button></div>' : '');
+    $('#tjBody').innerHTML = `<div class="status alert">${esc(tjProv() === 'ls8h' ? 'Transit API (experimental) unavailable: ' + (e.kind === 'network' ? 'can’t reach it (no connection?)' : e.message) + '. No train routes are shown rather than guessing.' : gErr(e))}</div>` + (e.kind === 'auth' || e.kind === 'denied' ? '<div class="btns"><button class="btn" id="tjFix">Check server</button></div>' : '');
     const f = $('#tjFix'); if (f) f.onclick = () => openTrainKey();
   }
 }
@@ -1579,7 +1586,7 @@ function renderTrains() {
   const {journeys, rejected, returned, fetchedAt} = TJ.res;
   const buses = rejected.filter(r => r.reason === 'bus').length, other = rejected.filter(r => r.reason === 'not-rail').length;
   const hidden = [buses ? `${buses} with buses` : '', other ? `${other} with other vehicles (${[...new Set(rejected.filter(r => r.reason === 'not-rail').map(r => r.vehicle.toLowerCase().replace(/_/g, ' ')))].join(', ')})` : ''].filter(Boolean).join(' and ');
-  let h = '';
+  let h = TJ.res.missed ? `<div class="status">Next trains after the ${esc(TJ.res.missed)} you missed.</div>` : '';
   if (!journeys.length) {
     const who = TJ.res.provider === 'ls8h' ? 'The Transit API' : 'Google';
     h = returned === 0
@@ -1590,7 +1597,7 @@ function renderTrains() {
   }
   journeys.forEach((j, i) => {
     const tz = j.timeZone, trains = j.segments.filter(s => s.kind === 'train');
-    h += `<button class="tj" data-j="${i}"><div class="tt">${j.leave ? tjTime(j.leave, tz) : 'Time not given'} → ${j.arrive ? tjTime(j.arrive, tz) : 'time not given'}</div>
+    h += `<button class="tj" data-j="${i}"><div class="tt">${j.leave ? tjTime(j.leave, tz) + tjDay(j.leave, tz) : 'Time not given'} → ${j.arrive ? tjTime(j.arrive, tz) : 'time not given'}</div>
       <div class="sm">${j.leave && j.arrive ? tjMin((j.arrive - j.leave) / 1000) + ' · ' : ''}${j.transfers ? j.transfers + (j.transfers === 1 ? ' transfer' : ' transfers') : 'No transfers'} · ${j.walkMeters != null ? esc(dist(j.walkMeters)) : tjMin(j.walkSec)} walking${j.fare?.units ? ` · ${esc(j.fare.currencyCode || '')} ${esc(j.fare.units)}` : ''}</div>
       <div class="chain">🚶 ${trains.map(t => `${tjBadge(t)}${esc(t.from)} ${esc(t.depText || tjTime(t.dep, tz))}`).join(' › ')} › 🚶</div></button>`;
   });
@@ -1606,7 +1613,7 @@ function openTrip(i) {
   const j = TJ.res.journeys[i], tz = j.timeZone; TJ.j = j;
   $('#tpTimes').textContent = `${tjTime(j.leave, tz)} → ${tjTime(j.arrive, tz)}`;
   $('#tpSub').textContent = `${j.transfers ? j.transfers + (j.transfers === 1 ? ' transfer' : ' transfers') : 'No transfers'} · to ${TJ.place.name}`;
-  $('#tpBody').innerHTML = j.segments.map(s => {
+  $('#tpBody').innerHTML = (TJ.res.missed ? `<div class="status">Next train after the ${esc(TJ.res.missed)} you missed${esc(tjDay(j.firstDep, tz))}. Scheduled times.</div>` : '') + j.segments.map((s, k) => {
     if (s.kind === 'walk') {
       const what = s.role === 'start' ? `Walk to ${esc(s.toName || 'the station')}` : s.role === 'end' ? `Walk to ${esc(TJ.place.name)}` : `Transfer: walk from ${esc(s.fromName)} to ${esc(s.toName)}`;
       return `<div class="seg"><div class="ic">🚶</div><div>${what}</div><div class="sm">${tjMin(s.sec) || 'time not given'}${s.meters != null ? ' · ' + esc(dist(s.meters)) : ''}</div></div>`;
@@ -1615,12 +1622,51 @@ function openTrip(i) {
     return `<div class="seg"><div class="ic">🚆</div><div>${tjBadge(s)}<b>${esc(s.line || s.short || tjVehicle(s))}</b>${s.headsign ? ` toward ${esc(s.headsign)}` : ''}</div>
       <div class="sm"><b style="color:var(--fg)">${esc(s.depText || tjTime(s.dep, tz))}</b> ${esc(s.from)} → <b style="color:var(--fg)">${esc(s.arrText || tjTime(s.arr, tz))}</b> ${esc(s.to)}</div>
       <div class="sm">${tjVehicle(s)}${s.stops != null ? ` · ${s.stops} ${s.stops === 1 ? 'stop' : 'stops'}` : ''}${s.headwaySec ? ` · about every ${Math.round(s.headwaySec / 60)} min` : ''}${s.trip ? ` · ${esc(s.trip)}` : ''}${s.agency ? ` · ${esc(s.agency)}` : ''}${wait}</div>
-      <div class="sm">Platform: not provided by ${TJ.res.provider === 'ls8h' ? 'the Transit API' : 'Google'}${s.headwayBased ? ' · times are worst-case from service frequency' : ''}</div></div>`;
+      <div class="sm" data-live="${k}"></div>
+      <div class="sm" data-platform="${k}">Platform: not provided by ${TJ.res.provider === 'ls8h' ? 'the Transit API' : 'Google'}${s.headwayBased ? ' · times are worst-case from service frequency' : ''}</div>
+      ${s.dep && (s.fromId || s.fromLL) ? `<div class="sm"><button class="btn" data-missed="${k}" style="height:34px;padding:0 14px;font-size:14px;margin-top:4px">Missed it? Next train</button></div>` : ''}</div>`;
   }).join('') + (TJ.res.provider === 'ls8h' ? `<div class="note">⚠︎ Experimental, unofficial Transit API. Scheduled timetable times, not live. Check official operator information.</div>` : `<div class="note">Scheduled times from Google Maps transit data. Not live.</div>`);
   const first = j.segments.find(s => s.kind === 'train');
   $('#tpWalk').textContent = first.fromLL ? `Walk to ${first.from || 'the station'}` : 'Station location not provided';
   $('#tpWalk').disabled = !first.fromLL;
   showView('vTrip');
+  $('#tpBody').querySelectorAll('[data-missed]').forEach(b => b.onclick = () => missedTrain(j.segments[+b.dataset.missed], b));
+  clearInterval(TJ.timer); showLive(j);
+  TJ.timer = setInterval(() => { if ($('#vTrip').classList.contains('hidden') || TJ.j !== j) clearInterval(TJ.timer); else showLive(j); }, 30e3);
+}
+// Live delay and position from ODPT, kept separate from the planned (scheduled) times above it.
+async function showLive(j) {
+  const c = odptClient(), set = (k, html) => { const el = $(`#tpBody [data-live="${k}"]`); if (el && TJ.j === j) el.innerHTML = html; };
+  let used = false;
+  await Promise.all(j.segments.map(async (s, k) => {
+    if (s.kind !== 'train') return;
+    if (!s.odpt) return set(k, 'Live: unavailable – this train can’t be matched exactly to ODPT. Scheduled time shown.');
+    if (!c) return set(k, 'Live: unavailable – no Footpath server set. Scheduled time shown.');
+    const away = s.dep - Date.now();     // the same train number runs every day, so only match trains running now
+    if (away > 60 * 60e3 || away < -3 * 3600e3) return set(k, 'Live: shown within an hour of departure. Scheduled time shown.');
+    const r = await c.trainStatus({...s.odpt, depText: s.depText}).catch(e => ({state: 'error', error: e})); used = true;
+    if (r.platform && TJ.j === j) $(`#tpBody [data-platform="${k}"]`).textContent = `Platform ${r.platform} (ODPT timetable)`;
+    if (r.state !== 'live') return set(k, 'Live: unavailable – ' + esc(r.state === 'error' ? odptErr(r.error) : r.state === 'stale' ? 'ODPT’s last update is out of date.'
+      : r.state === 'unpublished' ? 'ODPT has no live trains for this line right now.' : 'this train isn’t in ODPT’s live list right now.') + ' Scheduled time shown.');
+    const delay = r.delaySec == null ? 'delay not given' : r.delaySec >= 60 ? `<span class="late">+${Math.round(r.delaySec / 60)} min late</span>` : '<span class="ontime">On time</span>';
+    const where = r.from && r.to ? ` · between ${jaEn(r.from)} and ${jaEn(r.to)}` : r.from ? ` · at or near ${jaEn(r.from)}` : '';
+    set(k, `<b>Live</b> ${delay}${where}${r.date ? ` · ODPT ${hhmm(r.date)}` : ''}${away < 0 && r.delaySec * 1000 + away > 0 ? '<br>It may not have left yet – check before taking the next one.' : ''}`);
+  }));
+  if (used && TJ.j === j && !$('#tpBody .odptCredit')) $('#tpBody').insertAdjacentHTML('beforeend', `<div class="odptCredit">${odptCredit()}</div>`);
+}
+// Missed train: plan again from that station with the same source, and keep only trains that leave later.
+async function missedTrain(s, btn) {
+  const {place, res} = TJ, provider = res.provider === 'ls8h' ? 'ls8h' : 'google';
+  btn.disabled = true; btn.textContent = 'Finding the next train…';
+  const fail = msg => { btn.disabled = false; btn.textContent = 'Missed it? Next train'; toast(msg, 5000); };
+  try {
+    const r = await tjPlanner(provider).plan(provider === 'ls8h' ? s.fromId : s.fromLL, place.ll, {departAt: new Date(Math.max(Date.now(), +s.dep + 60e3)), lessWalking: $('#tjLess').checked});
+    if (TJ.res !== res || $('#vTrip').classList.contains('hidden')) return;
+    const journeys = Trains.nextAfter(r.journeys, s.dep);
+    if (!journeys.length) return fail('No later train found from ' + (s.from || 'this station') + '. Nothing is shown rather than guessing.');
+    TJ.res = {...r, journeys, missed: `${s.depText || tjTime(s.dep, s.timeZone)} ${s.line || 'train'} from ${s.from}`};
+    renderTrains(); openTrip(0);
+  } catch (e) { fail('Couldn’t look up the next train: ' + (provider === 'ls8h' ? (e.kind === 'network' ? 'can’t reach the Transit API' : e.message) : gErr(e))); }
 }
 $('#tpBack').onclick = () => showView('vTrains');
 $('#tpWalk').onclick = () => {
@@ -1631,7 +1677,7 @@ $('#tpWalk').onclick = () => {
 const T = {groups: null, group: null, timer: null};
 async function openDepartures() {
   const c = odptClient();
-  if (!c) { openTransitSetup('Add an ODPT key to see train departures. Without it, Footpath shows no train times rather than guessing.'); return; }
+  if (!c) { openTransitSetup('Train departures need the Footpath server with an ODPT key. Without it, Footpath shows no train times rather than guessing.'); return; }
   if (!S.pos) { toast('Waiting for your GPS location…'); return; }
   if (S.nav) { toast('End navigation to browse departures'); return; }
   clearPOIs(); showView('vStations'); $('#stBody').innerHTML = '<div class="spinner"></div>';
@@ -1690,16 +1736,16 @@ async function renderStation(spinner) {
       if (!dir.next.length) h += '<div class="note">No more departures today in the timetable.</div>';
       for (const n of dir.next) {
         const lv = n.live, late = lv?.delaySec != null ? (lv.delaySec >= 60 ? `<span class="late">+${Math.round(lv.delaySec / 60)} min late</span>` : '<span class="ontime">On time</span>') : '';
-        h += `<div class="dep"><div class="tm">${esc(n.time)}</div><div>${n.type ? jaEn(n.type) + ' · ' : ''}${n.destination.length ? 'to ' + n.destination.map(jaEn).join(' / ') : ''}${n.isLast ? ' <b style="color:var(--danger)">Last train</b>' : ''}</div><div class="in">${n.inMin <= 0 ? 'now' : n.inMin + ' min'}</div>
-          <div class="sm">${n.platform ? 'Platform ' + esc(n.platform) : 'Platform not in data'}${n.arrivalOnly ? ' · arrives here (terminates)' : ''}${n.cars ? ` · ${n.cars} cars` : ''}${late ? ' · ' + late + ' (live)' : ''}${lv?.from ? ` · now near ${jaEn(lv.from)}` : ''}</div></div>`;
+        h += `<div class="dep"><div class="tm">${esc(n.time)}</div><div>${n.type ? jaEn(n.type) + ' · ' : ''}${n.destination.length ? 'to ' + n.destination.map(jaEn).join(' / ') : ''}${n.isLast ? ' <b style="color:var(--danger)">Last train</b>' : ''}</div><div class="in">${n.inMin < 0 ? 'was due' : n.inMin === 0 ? 'now' : n.inMin + ' min'}</div>
+          <div class="sm">${n.platform ? 'Platform ' + esc(n.platform) : 'Platform not in data'}${n.arrivalOnly ? ' · arrives here (terminates)' : ''}${n.cars ? ` · ${n.cars} cars` : ''}${late ? ' · ' + late + ' (live)' : ''}${lv?.from ? lv.to ? ` · between ${jaEn(lv.from)} and ${jaEn(lv.to)}` : ` · at or near ${jaEn(lv.from)}` : ''}</div></div>`;
       }
       if (dir.lastTrain) h += `<div class="note">Last train in this direction: ${esc(dir.lastTrain)}</div>`;
     }
     const tt = d.timetable;
     h += `<div class="note">${tt.stale ? `⚠︎ Offline – saved ${esc(d.calendar.label)} timetable from ${new Date(tt.fetchedAt).toLocaleString(LANG, {timeZone: 'Asia/Tokyo'})}. Not live.` : `Scheduled times (${esc(d.calendar.label)} timetable from ODPT, fetched ${hhmm(tt.fetchedAt)}).`}
-      ${d.live.available ? `Live delays and positions from ODPT${d.live.providerDate ? ' · ' + hhmm(d.live.providerDate) : ''}.` : d.live.error ? `Live train data unavailable: ${esc(odptErr(d.live.error))}` : 'This operator publishes no live train positions in ODPT, so delays can’t be shown.'}${jstNote}</div>`;
+      ${d.live.available ? `Live delays and positions from ODPT${d.live.providerDate ? ' · ' + hhmm(d.live.providerDate) : ''}.` : d.live.error ? `Live train data unavailable: ${esc(odptErr(d.live.error))}` : d.live.stale ? 'ODPT’s live train data is out of date, so it isn’t shown.' : 'ODPT has no live trains for this line right now, so delays can’t be shown.'}${jstNote}</div>`;
     return h;
-  }).join('');
+  }).join('') + odptCredit();
 }
 
 /* ---------------- trip history (on this device only) ---------------- */

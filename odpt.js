@@ -1,6 +1,7 @@
 /* Footpath – ODPT (Open Data for Public Transportation, Japan) client.
  *
- * Talks to the official ODPT API v4 (https://developer.odpt.org/) with the user's own consumer key.
+ * Talks to the official ODPT API v4 (https://developer.odpt.org/) through the Footpath API server (server/),
+ * which holds the access token. ODPT's rules require the token to stay undisclosed, so it is never in the client.
  * Nothing here invents data: every value shown comes from an ODPT response, and each result says
  * whether it is a published timetable (scheduled) or a live feed, with the time the provider stamped on it.
  *
@@ -9,10 +10,7 @@
 (function (root) {
   'use strict';
 
-  const BASES = {
-    standard: 'https://api.odpt.org/api/v4/',
-    challenge: 'https://api-challenge.odpt.org/api/v4/'
-  };
+  const LIVE_MAX_AGE = 5 * 60e3;   // used only when ODPT gives no dct:valid
   const DAY = 864e5;
 
   class OdptError extends Error {
@@ -65,22 +63,30 @@
     const o = Object.assign({base: 'standard', timeoutMs: 12000, now: () => new Date()}, opts);
     const fetchImpl = o.fetch || (typeof fetch !== 'undefined' ? fetch.bind(root) : null);
     const store = o.storage || null;                // localStorage-like, used for the static-data cache
-    const baseUrl = BASES[o.base] || o.base;
-    if (!o.key) throw new OdptError('nokey', 'No ODPT consumer key set');
+    if (!o.server) throw new OdptError('noserver', 'No Footpath API server set');
+    const baseUrl = String(o.server).replace(/\/+$/, '') + '/odpt/';
+    // ODPT guideline 2.1.2: data past dct:valid must not be used, nor out-of-date live data shown.
+    const fresh = t => { const now = +o.now(), v = Date.parse(t.valid), d = Date.parse(t.date); return isFinite(v) ? v >= now : isFinite(d) && now - d <= LIVE_MAX_AGE; };
 
     async function query(type, params = {}) {
       const qs = Object.entries(params).filter(([, v]) => v != null && v !== '')
         .map(([k, v]) => `${k}=${encodeURIComponent(v)}`);
-      qs.push('acl:consumerKey=' + encodeURIComponent(o.key));
-      const url = `${baseUrl}${type}?${qs.join('&')}`;
+      if (o.base === 'challenge') qs.push('base=challenge');
+      const url = `${baseUrl}${type}${qs.length ? '?' + qs.join('&') : ''}`;
       let r;
       const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
       const timer = ctl && setTimeout(() => ctl.abort(), o.timeoutMs);
       try { r = await fetchImpl(url, ctl ? {signal: ctl.signal} : {}); }
-      catch (e) { throw new OdptError('network', 'Could not reach ODPT (' + (e.name === 'AbortError' ? 'timed out' : 'network error') + ')'); }
+      catch (e) { throw new OdptError('network', 'Could not reach the Footpath server (' + (e.name === 'AbortError' ? 'timed out' : 'network error') + ')'); }
       finally { if (timer) clearTimeout(timer); }
-      if (r.status === 401 || r.status === 403) throw new OdptError('auth', 'ODPT refused the key (HTTP ' + r.status + '). Check it, or whether this data needs the Challenge API.', r.status);
-      if (r.status === 429) throw new OdptError('rate', 'ODPT rate limit reached – try again shortly', 429);
+      if (!r.ok) {
+        let code = ''; try { code = (await r.json()).error || ''; } catch {}
+        if (code === 'not_configured') throw new OdptError('nokey', 'The ODPT key isn’t set on the server yet', r.status);
+        if (code === 'upstream_auth') throw new OdptError('auth', 'ODPT refused the server’s key', r.status);
+        if (code === 'origin_not_allowed') throw new OdptError('origin', 'The server doesn’t allow this site', r.status);
+        if (code === 'upstream_unreachable') throw new OdptError('http', 'ODPT isn’t answering right now', r.status);
+        if (r.status === 429) throw new OdptError('rate', 'Too many requests – try again shortly', 429);
+      }
       if (!r.ok) throw new OdptError('http', 'ODPT error HTTP ' + r.status, r.status);
       let j; try { j = await r.json(); } catch { throw new OdptError('format', 'ODPT sent something that is not JSON'); }
       if (!Array.isArray(j)) throw new OdptError('format', 'Unexpected ODPT response');
@@ -129,7 +135,7 @@
     // live feeds: never cached as if live; callers get the provider's own timestamp
     async function trainInformation(operator) {
       const raw = await query('odpt:TrainInformation', {'odpt:operator': operator});
-      return raw.map(t => ({
+      return raw.filter(t => !(Date.parse(t['dct:valid']) < +o.now())).map(t => ({
         railway: t['odpt:railway'] || null, operator: t['odpt:operator'],
         status: t['odpt:trainInformationStatus'] || null,            // omitted by ODPT when service is normal
         text: t['odpt:trainInformationText'] || null,
@@ -147,6 +153,24 @@
         destination: t['odpt:destinationStation'] || [], cars: t['odpt:carComposition'] || null,
         date: t['dc:date'] || null, valid: t['dct:valid'] || null
       }));
+    }
+
+    // One planned train, matched exactly by its ODPT railway + train number. Nothing is matched by guesswork.
+    // platform: only if ODPT's timetable for that station lists this very train; live: only if fresh.
+    async function trainStatus({railway, number, station, depText}) {
+      const [live, tt, rws] = await Promise.all([
+        liveTrains(railway).catch(e => ({error: e})), station ? stationTimetables(station).catch(() => null) : null,
+        railways(operatorOf(railway)).catch(() => ({data: []}))]);
+      const rw = rws.data.find(r => r.id === railway), name = id => id ? rw?.stations.find(s => s.id === id)?.title || {ja: idTail(id), en: null} : null;
+      const platforms = new Set((tt?.data || []).flatMap(t => t['odpt:stationTimetableObject'] || [])
+        .filter(x => x['odpt:trainNumber'] === number && x['odpt:departureTime'] === depText)
+        .map(x => x['odpt:platformNumber'] || x['odpt:platformName']?.ja || null));
+      const platform = platforms.size === 1 ? [...platforms][0] : null;      // weekday and holiday disagree: say nothing
+      if (live.error) return {state: 'error', error: live.error, platform};
+      const hit = live.find(t => t.number === number);
+      if (!hit) return {state: live.length ? 'not-running' : 'unpublished', platform};
+      if (!fresh(hit)) return {state: 'stale', date: hit.date, platform};
+      return {state: 'live', delaySec: hit.delaySec, from: name(hit.from), to: name(hit.to), date: hit.date, platform};
     }
 
     // Next departures at one station (one line), from the published timetable, optionally matched to live trains.
@@ -170,15 +194,17 @@
         const d = t['odpt:railDirection'] || 'unknown', cur = byDir.get(d);
         if (!cur || rank < cur.rank) byDir.set(d, {rank, t});
       }
-      let liveList = null, liveError = null, liveDate = null;
+      let liveList = null, liveError = null, liveDate = null, liveStale = false;
       if (live && byDir.size) {
-        try { liveList = await liveTrains(station.railway); liveDate = liveList.reduce((a, x) => x.date && x.date > a ? x.date : a, null); }
+        try { const all = await liveTrains(station.railway); liveList = all.filter(fresh); liveStale = all.length > 0 && !liveList.length; liveDate = liveList.reduce((a, x) => x.date && (!a || x.date > a) ? x.date : a, null); }
         catch (e) { liveError = e; }
       }
       const directions = [...byDir.entries()].map(([dir, {t}]) => {
         const objs = (t['odpt:stationTimetableObject'] || []);
+        // a train past its scheduled time stays listed only while ODPT's live delay says it may not have left yet
+        const lateMin = x => { const l = x['odpt:trainNumber'] && liveList?.find(l => l.number === x['odpt:trainNumber']); return l?.delaySec > 0 ? Math.floor(l.delaySec / 60) : 0; };
         const next = objs.map(x => ({x, m: timeToMin(x['odpt:departureTime'] || x['odpt:arrivalTime'])}))
-          .filter(e => e.m != null && e.m >= minutes).sort((a, b) => a.m - b.m).slice(0, perDirection)
+          .filter(e => e.m != null && (e.m >= minutes || e.m + lateMin(e.x) >= minutes)).sort((a, b) => a.m - b.m).slice(0, perDirection)
           .map(({x, m}) => {
             const num = x['odpt:trainNumber'] || null;
             const lt = num && liveList ? liveList.find(l => l.number === num) : null;
@@ -199,14 +225,14 @@
       return {
         station, railway: rw, calendar: cal, directions,
         timetable: {fetchedAt: tt.fetchedAt, fromCache: tt.fromCache, stale: !!tt.stale},
-        live: {available: !!(liveList && liveList.length), error: liveError, providerDate: liveDate}
+        live: {available: !!(liveList && liveList.length), error: liveError, stale: liveStale, providerDate: liveDate}
       };
     }
 
-    return {query, nearbyStations, railways, trainTypes, railDirections, stationTimetables, trainInformation, liveTrains, departures, base: baseUrl};
+    return {query, nearbyStations, railways, trainTypes, railDirections, stationTimetables, trainInformation, liveTrains, trainStatus, departures, base: baseUrl};
   }
 
-  const api = {create, OdptError, BASES, calendarsFor, serviceDay, timeToMin, jstParts, idTail, operatorOf, title};
+  const api = {create, OdptError, calendarsFor, serviceDay, timeToMin, jstParts, idTail, operatorOf, title};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ODPT = api;
 })(typeof window !== 'undefined' ? window : globalThis);

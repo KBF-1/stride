@@ -1,0 +1,23 @@
+name = "footpath-api"
+main = "worker.js"
+compatibility_date = "2026-06-01"
+
+# Not secret: the sites allowed to use this server.
+[vars]
+ALLOWED_ORIGINS = "https://kbf-1.github.io"
+
+# Keys are NOT set here. Add them as secrets (see README): ODPT_KEY, ODPT_CHALLENGE_KEY, GOOGLE_ROUTES_KEY
+
+[[ratelimits]]
+name = "LIMITER"
+namespace_id = "4101"
+  [ratelimits.simple]
+  limit = 120
+  period = 60
+
+[[ratelimits]]
+name = "GOOGLE_LIMITER"
+namespace_id = "4102"
+  [ratelimits.simple]
+  limit = 15
+  period = 60

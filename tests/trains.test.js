@@ -34,37 +34,28 @@ function fakeFetch(status, body, seen) {
   return async (url, init) => { if (seen) seen.push({url, init}); return {ok: status >= 200 && status < 300, status, json: async () => body}; };
 }
 
-test('needs a key', () => {
-  assert.throws(() => Trains.create({}), e => e.kind === 'nokey');
+const SRV = 'https://api.example/';
+test('needs the Footpath server', () => {
+  assert.throws(() => Trains.create({}), e => e.kind === 'noserver');
 });
 
-test('request asks Google for trains, subways and light rail only, with a field mask and the key header', async () => {
-  const seen = [];
-  await Trains.create({key: 'K', fetch: fakeFetch(200, {routes: []}, seen)}).plan([139.70, 35.658], [139.767, 35.681]);
-  const {url, init} = seen[0], body = JSON.parse(init.body);
-  assert.strictEqual(url, 'https://routes.googleapis.com/directions/v2:computeRoutes');
-  assert.strictEqual(init.method, 'POST');
-  assert.strictEqual(init.headers['X-Goog-Api-Key'], 'K');
-  assert.match(init.headers['X-Goog-FieldMask'], /routes\.legs\.steps\.transitDetails/);
-  assert.strictEqual(body.travelMode, 'TRANSIT');
-  assert.deepStrictEqual(body.transitPreferences.allowedTravelModes, ['TRAIN', 'SUBWAY', 'LIGHT_RAIL']);
-  assert.strictEqual(body.computeAlternativeRoutes, true);
-  assert.deepStrictEqual(body.origin.location.latLng, {latitude: 35.658, longitude: 139.70});
-  assert.ok(!('departureTime' in body) && !('arrivalTime' in body), 'leave now = no time sent');
+test('asks the Footpath server; no key and no raw Google request in the client', async () => {
+  const seen = [], t = new Date('2026-12-21T09:00:00+09:00'), c = Trains.create({server: SRV, fetch: fakeFetch(200, {}, seen)});
+  await c.plan(P[0], P[5]); await c.plan(P[0], P[5], {arriveBy: t, lessWalking: true}); await c.plan(P[0], P[5], {departAt: t});
+  assert.strictEqual(seen[0].url, 'https://api.example/google/transit');
+  assert.deepStrictEqual(Object.keys(seen[0].init.headers), ['Content-Type']);
+  assert.deepStrictEqual(JSON.parse(seen[0].init.body), {from: P[0], to: P[5], lessWalking: false});
+  assert.deepStrictEqual(JSON.parse(seen[1].init.body), {from: P[0], to: P[5], lessWalking: true, arriveBy: '2026-12-21T00:00:00.000Z'});
+  assert.strictEqual(JSON.parse(seen[2].init.body).departAt, '2026-12-21T00:00:00.000Z');
 });
 
-test('depart-at and arrive-by send RFC3339 times', async () => {
-  const seen = [], t = new Date('2026-12-21T09:00:00+09:00');
-  const c = Trains.create({key: 'K', fetch: fakeFetch(200, {}, seen)});
-  await c.plan(P[0], P[5], {departAt: t}); await c.plan(P[0], P[5], {arriveBy: t, lessWalking: true});
-  assert.strictEqual(JSON.parse(seen[0].init.body).departureTime, '2026-12-21T00:00:00.000Z');
-  const b = JSON.parse(seen[1].init.body);
-  assert.strictEqual(b.arrivalTime, '2026-12-21T00:00:00.000Z');
-  assert.strictEqual(b.transitPreferences.routingPreference, 'LESS_WALKING');
+test('missed train: only later trains, earliest arrival first, unknown times dropped', () => {
+  const d = m => new Date(Date.UTC(2026, 11, 21, 0, m)), J = (dep, arr) => ({firstDep: dep == null ? null : d(dep), arrive: d(arr)});
+  assert.deepStrictEqual(Trains.nextAfter([J(5, 20), J(12, 40), J(4, 10), J(null, 9), J(9, 30)], d(5)).map(j => j.firstDep.getUTCMinutes()), [9, 12]);
 });
 
 test('train journey: departure, transfers, walking transfer and arrival times', async () => {
-  const r = await Trains.create({key: 'K', fetch: fakeFetch(200, {routes: [trainRoute]})}).plan(P[0], P[5]);
+  const r = await Trains.create({server: SRV, fetch: fakeFetch(200, {routes: [trainRoute]})}).plan(P[0], P[5]);
   assert.strictEqual(r.journeys.length, 1);
   const j = r.journeys[0];
   assert.strictEqual(j.trains, 2); assert.strictEqual(j.transfers, 1);
@@ -82,7 +73,7 @@ test('train journey: departure, transfers, walking transfer and arrival times', 
 });
 
 test('routes with a bus are rejected, as are ferries and walk-only routes', async () => {
-  const r = await Trains.create({key: 'K', fetch: fakeFetch(200, {routes: [busRoute, trainRoute, ferryRoute, walkRoute]})}).plan(P[0], P[5]);
+  const r = await Trains.create({server: SRV, fetch: fakeFetch(200, {routes: [busRoute, trainRoute, ferryRoute, walkRoute]})}).plan(P[0], P[5]);
   assert.strictEqual(r.returned, 4);
   assert.strictEqual(r.journeys.length, 1);
   assert.ok(r.journeys[0].segments.every(s => s.kind === 'walk' || Trains.RAIL.has(s.vehicle)));
@@ -108,17 +99,13 @@ test('missing times stay missing (no guessing)', () => {
 });
 
 test('no route: Google answers {} → zero journeys', async () => {
-  const r = await Trains.create({key: 'K', fetch: fakeFetch(200, {})}).plan(P[0], P[5]);
+  const r = await Trains.create({server: SRV, fetch: fakeFetch(200, {})}).plan(P[0], P[5]);
   assert.strictEqual(r.returned, 0); assert.strictEqual(r.journeys.length, 0);
 });
 
 test('errors are classified', async () => {
-  const bad = {error: {code: 400, message: 'API key not valid. Please pass a valid API key.', status: 'INVALID_ARGUMENT',
-    details: [{'@type': 'type.googleapis.com/google.rpc.ErrorInfo', reason: 'API_KEY_INVALID'}]}};
-  const plan = f => Trains.create({key: 'K', fetch: f}).plan(P[0], P[5]);
-  await assert.rejects(plan(fakeFetch(400, bad)), e => e.kind === 'auth' && /not valid/.test(e.message));
-  await assert.rejects(plan(fakeFetch(403, {error: {code: 403, message: 'Routes API has not been used in project', status: 'PERMISSION_DENIED'}})), e => e.kind === 'denied');
-  await assert.rejects(plan(fakeFetch(429, {})), e => e.kind === 'rate');
-  await assert.rejects(plan(fakeFetch(500, {})), e => e.kind === 'http');
+  const plan = f => Trains.create({server: SRV, fetch: f}).plan(P[0], P[5]);
+  for (const [status, error, kind] of [[503, 'not_configured', 'nokey'], [502, 'upstream_auth', 'auth'], [502, 'upstream_denied', 'denied'], [429, 'rate_limited', 'rate'], [502, 'upstream_error', 'http']])
+    await assert.rejects(plan(fakeFetch(status, {error})), e => e.kind === kind, error);
   await assert.rejects(plan(async () => { throw new TypeError('Failed to fetch'); }), e => e.kind === 'network');
 });

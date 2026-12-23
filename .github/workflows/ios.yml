@@ -5,7 +5,7 @@ name: Native app
 
 on:
   push:
-    paths: ['ios/**', 'odpt.js', 'trains.js', 'ls8h.js', 'tests/**', '.github/workflows/ios.yml']
+    paths: ['ios/**', 'odpt.js', 'trains.js', 'ls8h.js', 'server/**', 'tests/**', '.github/workflows/ios.yml']
   workflow_dispatch:
 
 jobs:
@@ -17,7 +17,7 @@ jobs:
         with:
           node-version: 22
       - name: ODPT client unit tests
-        run: node --test tests/odpt.test.js tests/trains.test.js
+        run: node --test tests/odpt.test.js tests/trains.test.js tests/server.test.mjs
 
   ios:
     runs-on: macos-15

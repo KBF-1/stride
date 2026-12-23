@@ -23,6 +23,13 @@
     return new Date(ms);
   }
 
+  // Trips the API took from ODPT carry the real ODPT ids, so they can be matched to ODPT live data exactly.
+  function odptRef(l) {
+    const m = /^odpt-[^:]*:odpt\.TrainTimetable:([^.]+\.[^.]+)\.([^.]+)\./.exec(l.tripId || ''); if (!m) return null;
+    const st = /:(odpt\.Station:.+)$/.exec((l.from && l.from.id) || '');
+    return {railway: 'odpt.Railway:' + m[1], number: m[2], station: st ? st[1] : null};
+  }
+
   function parseJourney(j, d) {
     const tz = d.timezone || null, segs = [];
     let rejected = null;
@@ -37,7 +44,7 @@
         segs.push({kind: 'train', vehicle: mode === 'subway' ? 'SUBWAY' : mode === 'tram' ? 'TRAM' : 'RAIL', vehicleName: l.trainType || '',
           line: l.routeName || '', short: l.trainType || '', color: l.color ? '#' + String(l.color).replace(/^#/, '') : null,
           agency: '', headsign: l.headsign || '', trip: '', from: (l.from && l.from.name) || '', to: (l.to && l.to.name) || '',
-          fromLL: null, toLL: null, dep: toDate(d.date, l.departureSecs, tz), arr: toDate(d.date, l.arrivalSecs, tz),
+          fromLL: null, toLL: null, fromId: (l.from && l.from.id) || null, odpt: odptRef(l), dep: toDate(d.date, l.departureSecs, tz), arr: toDate(d.date, l.arrivalSecs, tz),
           depText: clock(l.departureSecs), arrText: clock(l.arrivalSecs), timeZone: tz, stops: null, headwaySec: null,
           headwayBased: !!l.headwayBased, sec: l.arrivalSecs - l.departureSecs, meters: null});
       } else {
@@ -70,7 +77,7 @@
     const doFetch = opts.fetch || (typeof fetch !== 'undefined' ? fetch.bind(globalThis) : null);
     async function plan(from, to, when) {
       when = when || {};
-      const q = new URLSearchParams({from: `geo:${from[1].toFixed(5)},${from[0].toFixed(5)}`, to: `geo:${to[1].toFixed(5)},${to[0].toFixed(5)}`, avoidModes: 'bus,ferry,air'});
+      const q = new URLSearchParams({from: typeof from === 'string' ? from : `geo:${from[1].toFixed(5)},${from[0].toFixed(5)}`, to: `geo:${to[1].toFixed(5)},${to[0].toFixed(5)}`, avoidModes: 'bus,ferry,air'});
       const t = when.arriveBy || when.departAt;
       if (t) {   // the API takes service date + time in the result zone (Japan)
         const jst = new Date(new Date(t).getTime() + 9 * 3600e3);

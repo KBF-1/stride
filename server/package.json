@@ -1,0 +1,1 @@
+{"name":"footpath-api","private":true,"type":"module","scripts":{"deploy":"wrangler deploy","start":"node --env-file=.dev.vars node.mjs"},"devDependencies":{"wrangler":"^4.36.0"}}

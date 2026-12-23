@@ -1,4 +1,4 @@
-/* Footpath – train-only journey planner on the Google Routes API (computeRoutes, travelMode TRANSIT).
+/* Footpath – train-only journey planner on the Google Routes API, called through the Footpath API server (server/).
  * Works in the browser (window.Trains) and in Node (module.exports) for tests.
  * Google treats allowedTravelModes only as a preference and may still return buses, so every
  * returned route is checked step by step: any route with a bus (or any other non-rail vehicle)
@@ -11,14 +11,6 @@
   else root.Trains = factory();
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
-
-  const ENDPOINT = 'https://routes.googleapis.com/directions/v2:computeRoutes';
-  const FIELD_MASK = [
-    'routes.duration', 'routes.distanceMeters', 'routes.polyline.encodedPolyline',
-    'routes.legs.steps.travelMode', 'routes.legs.steps.staticDuration', 'routes.legs.steps.distanceMeters',
-    'routes.legs.steps.startLocation', 'routes.legs.steps.endLocation', 'routes.legs.steps.transitDetails',
-    'routes.travelAdvisory.transitFare', 'routes.warnings'
-  ].join(',');
 
   // Rail vehicles we accept. Everything else is rejected.
   const RAIL = new Set(['RAIL', 'HEAVY_RAIL', 'COMMUTER_TRAIN', 'HIGH_SPEED_TRAIN', 'LONG_DISTANCE_TRAIN',
@@ -101,48 +93,42 @@
     };
   }
 
+  /** Missed-train recovery: journeys whose first train leaves after the missed one, earliest arrival first.
+   *  Journeys without a departure time are dropped, because they can't be shown to be later. Works for every provider. */
+  function nextAfter(journeys, missedDep) {
+    return journeys.filter(j => j.firstDep && j.firstDep > missedDep)
+      .sort((a, b) => (a.arrive || a.lastArr || Infinity) - (b.arrive || b.lastArr || Infinity) || a.firstDep - b.firstDep);
+  }
+
   function create(opts) {
     opts = opts || {};
-    if (!opts.key) throw new TrainsError('nokey', 'No Google API key');
+    if (!opts.server) throw new TrainsError('noserver', 'No Footpath API server set');
     const doFetch = opts.fetch || (typeof fetch !== 'undefined' ? fetch.bind(globalThis) : null);
-    const timeoutMs = opts.timeoutMs || 20000;
+    const timeoutMs = opts.timeoutMs || 20000, endpoint = String(opts.server).replace(/\/+$/, '') + '/google/transit';
 
-    async function computeRoutes(body) {
-      const ctl = typeof AbortController !== 'undefined' ? new AbortController() : null;
-      const t = ctl && setTimeout(() => ctl.abort(), timeoutMs);
+    // The server holds the Google key and builds the Routes API request (trains, subways and light rail only).
+    async function ask(body) {
+      const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), timeoutMs);
       let res;
-      try {
-        res = await doFetch(ENDPOINT, {method: 'POST', signal: ctl && ctl.signal, body: JSON.stringify(body),
-          headers: {'Content-Type': 'application/json', 'X-Goog-Api-Key': opts.key, 'X-Goog-FieldMask': FIELD_MASK}});
-      } catch (e) { throw new TrainsError('network', 'Can’t reach Google'); }
-      finally { if (t) clearTimeout(t); }
+      try { res = await doFetch(endpoint, {method: 'POST', signal: ctl.signal, body: JSON.stringify(body), headers: {'Content-Type': 'application/json'}}); }
+      catch (e) { throw new TrainsError('network', 'Can’t reach the Footpath server'); }
+      finally { clearTimeout(t); }
       let json = null; try { json = await res.json(); } catch (e) { /* non-JSON */ }
       if (!res.ok) {
-        const err = (json && json.error) || {}, reason = ((err.details || []).find(d => d.reason) || {}).reason || err.status || '';
-        const msg = err.message || ('HTTP ' + res.status);
-        if (reason === 'API_KEY_INVALID' || res.status === 401) throw new TrainsError('auth', msg, res.status);
-        if (res.status === 403) throw new TrainsError('denied', msg, res.status);     // API not enabled, billing, referrer restriction
-        if (res.status === 429) throw new TrainsError('rate', msg, res.status);
-        throw new TrainsError('http', msg, res.status);
+        const code = json && json.error;
+        const kind = code === 'not_configured' ? 'nokey' : code === 'upstream_auth' ? 'auth' : code === 'upstream_denied' ? 'denied'
+          : code === 'origin_not_allowed' ? 'origin' : res.status === 429 ? 'rate' : 'http';
+        throw new TrainsError(kind, code || 'HTTP ' + res.status, res.status);
       }
       if (!json || typeof json !== 'object') throw new TrainsError('format', 'Unexpected answer from Google');
       return json;
     }
 
-    /** from/to: [lon, lat]. when: {departAt?: Date, arriveBy?: Date}. */
+    /** from/to: [lon, lat]. when: {departAt?: Date, arriveBy?: Date, lessWalking?}. */
     async function plan(from, to, when) {
       when = when || {};
-      const body = {
-        origin: {location: {latLng: {latitude: from[1], longitude: from[0]}}},
-        destination: {location: {latLng: {latitude: to[1], longitude: to[0]}}},
-        travelMode: 'TRANSIT', computeAlternativeRoutes: true,
-        transitPreferences: {allowedTravelModes: ['TRAIN', 'SUBWAY', 'LIGHT_RAIL']},
-        languageCode: opts.language || 'en', units: 'METRIC'
-      };
-      if (when.lessWalking) body.transitPreferences.routingPreference = 'LESS_WALKING';
-      if (when.arriveBy) body.arrivalTime = new Date(when.arriveBy).toISOString();
-      else if (when.departAt) body.departureTime = new Date(when.departAt).toISOString();
-      const json = await computeRoutes(body);
+      const json = await ask({from, to, lessWalking: !!when.lessWalking,
+        ...(when.arriveBy ? {arriveBy: new Date(when.arriveBy).toISOString()} : when.departAt ? {departAt: new Date(when.departAt).toISOString()} : {})});
       const all = (json.routes || []).map(parseRoute);
       const journeys = all.filter(j => !j.rejected);
       const rejected = all.filter(j => j.rejected).map(j => j.rejected);
@@ -150,8 +136,8 @@
       return {journeys, rejected, returned: all.length, fetchedAt: new Date()};
     }
 
-    return {plan, computeRoutes};
+    return {plan};
   }
 
-  return {create, parseRoute, TrainsError, FIELD_MASK, ENDPOINT, RAIL, BUS};
+  return {create, parseRoute, TrainsError, nextAfter, RAIL, BUS};
 });
