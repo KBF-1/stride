@@ -40,8 +40,9 @@ Footpath shows Japanese train data only from ODPT. Without a key it shows **no**
 
 GitHub Pages can't keep secrets, so `server/` is a small Cloudflare Worker that adds the keys and calls ODPT and Google.
 
-**Deploy:** in the Cloudflare dashboard choose **Workers & Pages → Create → Import a repository**, pick this
-repository, name it `footpath-api`, and set the root directory to `server`. From a computer: `cd server && npx wrangler deploy`.
+**Deploy:** in the Cloudflare dashboard choose **Workers & Pages → Create application → GitHub**, pick this
+repository, name it `footpath-api`, and set the root directory to `server` (with `/` it publishes the website instead of
+the server). Every push to `main` then deploys the server again. From a computer: `cd server && npx wrangler deploy`.
 
 **Add the keys:** open the Worker → **Settings → Variables and Secrets → Add**, type **Secret**:
 
